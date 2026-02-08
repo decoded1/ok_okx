@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""OKX V5 API CLI — Demo Trading
+
+Usage:
+    ./okx <command> <subcommand> [options]
+
+Commands:
+    account     Account operations (config, balance, positions, instruments)
+    market      Market data (tickers, candles, order book)
+    grid        Grid trading (place, stop, list, history, AI params, ...)
+    signal      Signal bot trading (create, place orders, positions, ...)
+    recurring   Recurring buy / DCA (place, amend, stop, list, ...)
+    algo        Basic algo orders (trigger, stop-loss, take-profit, ...)
+    ws          WebSocket subscribe & listen
+
+Global flags:
+    --raw       Return full API envelope (don't unwrap data array)
+    --pretty    Pretty-print JSON output (indent=2)
+    --compact   One-line JSON output (default)
+"""
+
+import sys
+import os
+import json
+import argparse
+
+# Ensure the modules directory is importable
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from okx_modules.config import load_config
+from okx_modules.rest_client import OKXAPIError
+from okx_modules.ws_client import OKXWSError
+from okx_modules.commands import COMMAND_REGISTRY
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        prog='okx',
+        description='OKX V5 API CLI — Demo Trading',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument('--raw', action='store_true', default=False,
+                        help='Return full API response envelope')
+    parser.add_argument('--pretty', action='store_true', default=False,
+                        help='Pretty-print JSON output')
+
+    subparsers = parser.add_subparsers(dest='command')
+
+    for name, module in COMMAND_REGISTRY.items():
+        module.register(subparsers)
+
+    return parser
+
+
+def format_output(data, pretty=False):
+    if pretty:
+        return json.dumps(data, indent=2, ensure_ascii=False)
+    return json.dumps(data, ensure_ascii=False)
+
+
+def main():
+    parser = build_parser()
+    args = parser.parse_args()
+
+    if not args.command:
+        parser.print_help()
+        sys.exit(0)
+
+    module = COMMAND_REGISTRY.get(args.command)
+    if not module:
+        print(f"Unknown command: {args.command}", file=sys.stderr)
+        sys.exit(1)
+
+    try:
+        config = load_config()
+        result = module.handle(args, config)
+
+        if result is not None:
+            print(format_output(result, pretty=args.pretty))
+
+    except OKXAPIError as e:
+        print(json.dumps(e.to_dict(), indent=2), file=sys.stderr)
+        sys.exit(1)
+
+    except OKXWSError as e:
+        print(json.dumps({"error": True, "msg": str(e)}, indent=2), file=sys.stderr)
+        sys.exit(1)
+
+    except KeyboardInterrupt:
+        sys.exit(130)
+
+    except Exception as e:
+        print(json.dumps({"error": True, "msg": str(e)}), file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,1761 @@
+#!/usr/bin/env python3
+import websocket
+import json
+import sys
+import argparse
+import requests
+import subprocess
+import time
+import os
+import platform
+import importlib.util
+
+# ==============================================================================
+# Chrome CDP Injector - Chrome DevTools Protocol Edition
+# Interacts with Chrome via the Chrome DevTools Protocol (default port 9222).
+# Allows executing JavaScript without window focus.
+# ==============================================================================
+
+HOST = '127.0.0.1'
+PORT = 9222
+CHROME_DEBUG_PROFILE = '/tmp/chrome-debug-profile'
+PLUGINS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'plugins')
+
+# Plugin loading
+def load_plugin(name):
+    """Load a plugin by name from the plugins directory.
+
+    Returns:
+        module: The loaded plugin module, or None if not found
+    """
+    plugin_path = os.path.join(PLUGINS_DIR, f'{name}.py')
+    if not os.path.exists(plugin_path):
+        return None
+
+    spec = importlib.util.spec_from_file_location(f'plugins.{name}', plugin_path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+def list_plugins():
+    """List all available plugins."""
+    plugins = []
+    if os.path.isdir(PLUGINS_DIR):
+        for f in os.listdir(PLUGINS_DIR):
+            if f.endswith('.py') and not f.startswith('_'):
+                name = f[:-3]
+                try:
+                    module = load_plugin(name)
+                    desc = getattr(module, 'PLUGIN_DESCRIPTION', 'No description')
+                    version = getattr(module, 'PLUGIN_VERSION', '?')
+                    plugins.append((name, version, desc))
+                except:
+                    plugins.append((name, '?', 'Error loading plugin'))
+    return plugins
+
+# Chrome paths by platform
+CHROME_PATHS = {
+    'Darwin': '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    'Linux': '/usr/bin/google-chrome',
+    'Windows': r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+}
+
+def get_chrome_path():
+    """Get Chrome executable path for the current platform."""
+    system = platform.system()
+    path = CHROME_PATHS.get(system)
+    if path and os.path.exists(path):
+        return path
+    # Fallback: try common alternatives
+    alternatives = [
+        '/usr/bin/chromium',
+        '/usr/bin/chromium-browser',
+        '/snap/bin/chromium',
+    ]
+    for alt in alternatives:
+        if os.path.exists(alt):
+            return alt
+    return None
+
+def is_debug_port_available():
+    """Check if Chrome debugging port is responding."""
+    try:
+        response = requests.get(f'http://{HOST}:{PORT}/json', timeout=2)
+        return response.status_code == 200
+    except:
+        return False
+
+def ensure_chrome_running(url=None, quiet=False):
+    """Ensure Chrome is running with debugging enabled. Start it if needed.
+
+    Args:
+        url: Optional URL to open if starting Chrome fresh
+        quiet: If True, suppress startup messages
+
+    Returns:
+        (success: bool, message: str)
+    """
+    # Check if already running with debug port
+    if is_debug_port_available():
+        return True, None
+
+    chrome_path = get_chrome_path()
+    if not chrome_path:
+        return False, "Error: Could not find Chrome/Chromium installation."
+
+    if not quiet:
+        print(f"Starting Chrome with remote debugging on port {PORT}...")
+
+    # Build command with required flags
+    cmd = [
+        chrome_path,
+        f'--remote-debugging-port={PORT}',
+        '--remote-allow-origins=*',
+        f'--user-data-dir={CHROME_DEBUG_PROFILE}',
+    ]
+
+    if url:
+        cmd.append(url)
+
+    try:
+        # Start Chrome in background
+        subprocess.Popen(
+            cmd,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True
+        )
+
+        # Wait for debugging port to become available
+        for i in range(10):  # Up to 5 seconds
+            time.sleep(0.5)
+            if is_debug_port_available():
+                if not quiet:
+                    print(f"Chrome started successfully (port {PORT})")
+                return True, None
+
+        return False, "Error: Chrome started but debugging port not responding. Try closing all Chrome windows and retry."
+
+    except Exception as e:
+        return False, f"Error starting Chrome: {e}"
+
+# Built-in helper commands (shared with fx)
+HELPERS = {
+    'page-info': '''JSON.stringify({
+        title: document.title,
+        url: location.href,
+        links: document.links.length,
+        images: document.images.length,
+        forms: document.forms.length,
+        scripts: document.scripts.length,
+        ready: document.readyState,
+        visible: document.visibilityState
+    })''',
+
+    'page-meta': '''JSON.stringify({
+        title: document.title,
+        description: document.querySelector('meta[name="description"]')?.content || 'none',
+        ogTitle: document.querySelector('meta[property="og:title"]')?.content || 'none',
+        ogImage: document.querySelector('meta[property="og:image"]')?.content || 'none',
+        canonical: document.querySelector('link[rel="canonical"]')?.href || 'none'
+    })''',
+
+    'page-performance': '''JSON.stringify({
+        loadTime: performance.timing.loadEventEnd - performance.timing.navigationStart,
+        domReady: performance.timing.domContentLoadedEventEnd - performance.timing.navigationStart,
+        firstByte: performance.timing.responseStart - performance.timing.navigationStart,
+        navType: performance.getEntriesByType('navigation')[0]?.type || 'unknown'
+    })''',
+
+    'page-elements': '''JSON.stringify({
+        total: document.querySelectorAll('*').length,
+        inputs: document.querySelectorAll('input').length,
+        buttons: document.querySelectorAll('button').length,
+        tables: document.querySelectorAll('table').length,
+        iframes: document.querySelectorAll('iframe').length,
+        videos: document.querySelectorAll('video').length,
+        images: document.querySelectorAll('img').length
+    })''',
+
+    'page-storage': '''JSON.stringify({
+        localStorage: localStorage.length,
+        sessionStorage: sessionStorage.length,
+        cookies: document.cookie.split(';').length
+    })''',
+
+    'viewport': '''JSON.stringify({
+        width: window.innerWidth,
+        height: window.innerHeight,
+        scrollX: window.scrollX,
+        scrollY: window.scrollY,
+        devicePixelRatio: window.devicePixelRatio
+    })''',
+
+    'links': '''JSON.stringify(Array.from(document.querySelectorAll('a')).slice(0, 20).map(a => ({
+        text: a.textContent.trim().substring(0, 50),
+        href: a.href
+    })).filter(l => l.text))''',
+
+    'buttons': '''JSON.stringify(Array.from(document.querySelectorAll('button')).map(b =>
+        b.textContent.trim()).filter(t => t))''',
+
+    'images': '''JSON.stringify(Array.from(document.querySelectorAll('img')).slice(0, 10).map(i => ({
+        src: i.src,
+        alt: i.alt
+    })))''',
+
+    'stylesheets': '''JSON.stringify(Array.from(document.styleSheets).map(s => s.href || 'inline'))''',
+
+    'layout': '''(function() {
+        function getTreeView(el, depth = 0, maxDepth = 3, prefix = '') {
+            if (depth > maxDepth) return '';
+            const tag = el.tagName.toLowerCase();
+            if (['script', 'style', 'link', 'meta', 'svg', 'path'].includes(tag)) return '';
+
+            const id = el.id ? '#' + el.id : '';
+            const classes = el.className && typeof el.className === 'string'
+                ? '.' + el.className.split(' ').slice(0,2).join('.').substring(0,35) : '';
+
+            let output = prefix + '├─ ' + tag + id + classes + '\n';
+            const children = Array.from(el.children).filter(c =>
+                !['script', 'style', 'link', 'meta', 'svg', 'path'].includes(c.tagName.toLowerCase())
+            );
+
+            if (depth < maxDepth) {
+                children.forEach((child, i) => {
+                    const newPrefix = prefix + (i === children.length - 1 ? '   ' : '│  ');
+                    output += getTreeView(child, depth + 1, maxDepth, newPrefix);
+                });
+            }
+            return output;
+        }
+        return getTreeView(document.body, 0, 3);
+    })()''',
+
+    'layout-detailed': '''(function() {
+        function getTreeView(el, depth = 0, maxDepth = 5, prefix = '') {
+            if (depth > maxDepth) return '';
+            const tag = el.tagName.toLowerCase();
+            if (['script', 'style', 'link', 'meta', 'svg', 'path'].includes(tag)) return '';
+
+            const id = el.id ? '#' + el.id : '';
+            const classes = el.className && typeof el.className === 'string'
+                ? '.' + el.className.split(' ').slice(0,2).join('.').substring(0,35) : '';
+
+            let output = prefix + '├─ ' + tag + id + classes + '\n';
+            const children = Array.from(el.children).filter(c =>
+                !['script', 'style', 'link', 'meta', 'svg', 'path'].includes(c.tagName.toLowerCase())
+            );
+
+            if (depth < maxDepth) {
+                children.forEach((child, i) => {
+                    const newPrefix = prefix + (i === children.length - 1 ? '   ' : '│  ');
+                    output += getTreeView(child, depth + 1, maxDepth, newPrefix);
+                });
+            }
+            return output;
+        }
+        return getTreeView(document.body, 0, 5);
+    })()''',
+
+    'layout-overview': '''(function() {
+        function getTreeView(el, depth = 0, maxDepth = 2, prefix = '') {
+            if (depth > maxDepth) return '';
+            const tag = el.tagName.toLowerCase();
+            if (['script', 'style', 'link', 'meta', 'svg', 'path'].includes(tag)) return '';
+
+            const id = el.id ? '#' + el.id : '';
+            const classes = el.className && typeof el.className === 'string'
+                ? '.' + el.className.split(' ').slice(0,2).join('.').substring(0,35) : '';
+
+            let output = prefix + '├─ ' + tag + id + classes + '\n';
+            const children = Array.from(el.children).filter(c =>
+                !['script', 'style', 'link', 'meta', 'svg', 'path'].includes(c.tagName.toLowerCase())
+            );
+
+            if (depth < maxDepth) {
+                children.forEach((child, i) => {
+                    const newPrefix = prefix + (i === children.length - 1 ? '   ' : '│  ');
+                    output += getTreeView(child, depth + 1, maxDepth, newPrefix);
+                });
+            }
+            return output;
+        }
+        return getTreeView(document.body, 0, 2);
+    })()''',
+
+    'network-summary': '''JSON.stringify((function() {
+        const resources = performance.getEntriesByType('resource');
+        const byType = {};
+        resources.forEach(r => {
+            byType[r.initiatorType] = (byType[r.initiatorType] || 0) + 1;
+        });
+        return {
+            total: resources.length,
+            byType: byType,
+            totalSize: Math.round(resources.reduce((sum, r) => sum + (r.transferSize || 0), 0) / 1024) + ' KB',
+            totalDuration: Math.round(resources.reduce((sum, r) => sum + r.duration, 0)) + ' ms'
+        };
+    })(), null, 2)''',
+
+    'network-api': '''JSON.stringify((function() {
+        const resources = performance.getEntriesByType('resource');
+        const apiCalls = resources.filter(r =>
+            r.initiatorType === 'fetch' ||
+            r.initiatorType === 'xmlhttprequest' ||
+            r.name.includes('/api/') ||
+            r.name.includes('/graphql') ||
+            r.name.includes('v1/') ||
+            r.name.includes('v2/')
+        );
+        return apiCalls.map(r => ({
+            url: r.name,
+            type: r.initiatorType,
+            duration: Math.round(r.duration) + 'ms',
+            size: r.transferSize ? Math.round(r.transferSize / 1024) + 'KB' : 'cached'
+        }));
+    })(), null, 2)''',
+
+    'network-slow': '''JSON.stringify((function() {
+        const resources = performance.getEntriesByType('resource');
+        const slow = resources
+            .filter(r => r.duration > 100)
+            .sort((a, b) => b.duration - a.duration)
+            .slice(0, 20);
+        return slow.map(r => ({
+            url: r.name.substring(r.name.lastIndexOf('/') + 1, r.name.lastIndexOf('/') + 50),
+            type: r.initiatorType,
+            duration: Math.round(r.duration) + 'ms',
+            size: r.transferSize ? Math.round(r.transferSize / 1024) + 'KB' : '0KB'
+        }));
+    })(), null, 2)''',
+
+    'network-external': '''JSON.stringify((function() {
+        const resources = performance.getEntriesByType('resource');
+        const currentDomain = window.location.hostname;
+        const external = resources.filter(r => {
+            try {
+                const url = new URL(r.name);
+                return url.hostname !== currentDomain;
+            } catch { return false; }
+        });
+        const domains = {};
+        external.forEach(r => {
+            const url = new URL(r.name);
+            domains[url.hostname] = (domains[url.hostname] || 0) + 1;
+        });
+        return {
+            total: external.length,
+            domains: Object.entries(domains)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 15)
+                .map(([domain, count]) => ({ domain, requests: count }))
+        };
+    })(), null, 2)''',
+
+    'network-analytics': '''JSON.stringify((function() {
+        const resources = performance.getEntriesByType('resource');
+        const analytics = resources.filter(r =>
+            r.name.includes('analytics') ||
+            r.name.includes('google-analytics') ||
+            r.name.includes('mixpanel') ||
+            r.name.includes('segment') ||
+            r.name.includes('amplitude') ||
+            r.name.includes('gtm') ||
+            r.name.includes('facebook.net') ||
+            r.name.includes('doubleclick')
+        );
+        return analytics.map(r => ({
+            service: r.name.includes('google') ? 'Google Analytics' :
+                     r.name.includes('mixpanel') ? 'Mixpanel' :
+                     r.name.includes('segment') ? 'Segment' :
+                     r.name.includes('facebook') ? 'Facebook Pixel' : 'Other',
+            url: r.name.substring(0, 60),
+            type: r.initiatorType
+        }));
+    })(), null, 2)''',
+
+    'interactive': '''JSON.stringify((function() {
+        const interactive = Array.from(document.querySelectorAll('button, a, input, select, textarea, [onclick], [role="button"], [contenteditable="true"]'));
+        return interactive.slice(0, 30).map(el => ({
+            tag: el.tagName.toLowerCase(),
+            type: el.type || undefined,
+            text: (el.textContent || el.value || '').trim().substring(0, 40),
+            ariaLabel: el.getAttribute('aria-label') || undefined,
+            id: el.id || undefined,
+            href: el.href || undefined,
+            disabled: el.disabled || undefined
+        })).filter(el => el.text || el.ariaLabel || el.href);
+    })(), null, 2)''',
+
+    'interactable': r'''JSON.stringify((function() {
+        function getSelector(el) {
+            if (el.id) return '#' + CSS.escape(el.id);
+            if (el.className && typeof el.className === 'string' && el.className.trim()) {
+                const classes = el.className.split(' ').filter(c => c).map(c => '.' + CSS.escape(c)).join('');
+                try { if (document.querySelectorAll(classes).length === 1) return classes; } catch(e) {}
+            }
+            return null; 
+        }
+        
+        const els = Array.from(document.querySelectorAll('button, a, input, select, textarea, [role="button"]'));
+        return els.filter(el => {
+             const rect = el.getBoundingClientRect();
+             return rect.width > 0 && rect.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+        }).slice(0, 50).map(el => ({
+            text: (el.textContent || el.value || el.getAttribute('aria-label') || '').trim().substring(0, 30),
+            selector: getSelector(el),
+            tag: el.tagName.toLowerCase()
+        }));
+    })(), null, 2)''',
+
+    'highlight': r'''(function() {
+        const style = document.createElement('style');
+        style.textContent = `
+            a, button, [role="button"], input, select, textarea {
+                outline: 2px solid #00ff00 !important;
+                position: relative !important;
+            }
+            a { outline-color: #0088ff !important; }
+            input, textarea, select { outline-color: #ff0000 !important; }
+        `;
+        document.head.appendChild(style);
+        return 'Interactive elements highlighted (Green=Btn, Blue=Link, Red=Input). Take a screenshot!';
+    })()''',
+
+    'wait-for-selector': r'''(async function(selector, timeout = 5000) {
+        const start = Date.now();
+        while (Date.now() - start < timeout) {
+            if (document.querySelector(selector)) return `Selector "${selector}" found`;
+            await new Promise(r => setTimeout(r, 100));
+        }
+        throw new Error(`Timeout waiting for selector: ${selector}`);
+    })''',
+
+    'wait-for-text': r'''(async function(text, timeout = 5000) {
+        const start = Date.now();
+        while (Date.now() - start < timeout) {
+            if (document.body.innerText.includes(text)) return `Text "${text}" found`;
+            await new Promise(r => setTimeout(r, 100));
+        }
+        throw new Error(`Timeout waiting for text: ${text}`);
+    })''',
+
+    'page-summary': '''JSON.stringify((function() {
+        return {
+            headings: Array.from(document.querySelectorAll('h1, h2, h3')).map(h => h.innerText.trim()).filter(t => t),
+            mainButtons: Array.from(document.querySelectorAll('button, .btn, [class*="button"]'))
+                .filter(b => b.innerText.trim().length > 0)
+                .slice(0, 10)
+                .map(b => b.innerText.trim()),
+            inputCount: document.querySelectorAll('input').length,
+            meta: {
+                title: document.title,
+                desc: document.querySelector('meta[name="description"]')?.content
+            }
+        };
+    })(), null, 2)''',
+
+    'explore': r'''(function(rootSel = 'body', maxDepth = 2) {
+        const root = rootSel === 'body' ? document.body : document.querySelector(rootSel);
+        if (!root) return 'Element not found: ' + rootSel;
+
+        function summarize(el, depth) {
+            if (depth > maxDepth) return { tag: '...', note: 'Max depth reached' };
+            try {
+                const style = getComputedStyle(el);
+                if (style.display === 'none' || style.visibility === 'hidden') return null;
+            } catch(e) {} 
+            const tag = el.tagName.toLowerCase();
+            if (['script', 'style', 'noscript', 'svg', 'path', 'meta', 'link'].includes(tag)) return null;
+
+            const info = { tag };
+            if (el.id) info.id = '#' + el.id;
+            if (el.className && typeof el.className === 'string' && el.className.trim()) {
+                 const cls = el.className.trim();
+                 info.class = cls.length > 40 ? cls.substring(0,40) + '...' : cls;
+            }
+            if (el.getAttribute('role')) info.role = el.getAttribute('role');
+            if (el.getAttribute('aria-label')) info.label = el.getAttribute('aria-label');
+            if (tag === 'a' && el.href) info.href = el.href.substring(0, 50);
+            if (tag === 'input') info.type = el.type;
+            if (tag === 'img') info.src = el.src ? el.src.substring(0, 50) + '...' : 'no-src';
+
+            const directText = Array.from(el.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join(' ');
+            if (directText.length > 0) info.text = directText.substring(0, 60);
+
+            const children = Array.from(el.children).map(c => summarize(c, depth + 1)).filter(c => c);
+            if (children.length > 0) info.children = children;
+            return info;
+        }
+        return JSON.stringify(summarize(root, 0), null, 2);
+    })''',
+
+    'blueprint': r'''(function() {
+        window.__interactionMap = {};
+        let idCounter = 1;
+
+        function getSelector(el) {
+            if (el.id) return '#' + CSS.escape(el.id);
+            if (el.className && typeof el.className === 'string' && el.className.trim()) {
+                const classes = el.className.split(' ').filter(c => c).map(c => '.' + CSS.escape(c)).join('');
+                try { if (document.querySelectorAll(classes).length === 1) return classes; } catch(e) {}
+            }
+            return null; 
+        }
+
+        function isInteractive(el) {
+            const tag = el.tagName.toLowerCase();
+            if (['a', 'button', 'select', 'textarea'].includes(tag)) return true;
+            if (tag === 'input' && el.type !== 'hidden') return true;
+            if (el.getAttribute('role') === 'button') return true;
+            return false;
+        }
+
+        function walk(el, depth) {
+            if (depth > 12) return '';
+            try {
+                const style = getComputedStyle(el);
+                if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return '';
+            } catch(e) { return ''; }
+
+            const tag = el.tagName.toLowerCase();
+            if (['script', 'style', 'svg', 'noscript', 'canvas'].includes(tag)) return '';
+
+            let output = '';
+            const indent = '  '.repeat(depth);
+            
+            if (isInteractive(el)) {
+                const currentId = idCounter++;
+                window.__interactionMap[currentId] = el;
+                el.dataset.cxId = currentId;
+
+                let label = (el.textContent || el.value || el.getAttribute('aria-label') || el.placeholder || '').trim();
+                label = label.substring(0, 50).replace(/\n/g, ' ');
+                
+                let type = tag;
+                if (tag === 'input') type = `input:${el.type}`;
+                
+                const states = [];
+                if (el.checked) states.push('checked');
+                if (el.disabled) states.push('disabled');
+                
+                const stateStr = states.length ? ` (${states.join(', ')})` : '';
+                output += `${indent}► [${currentId}] <${type.toUpperCase()}${stateStr}> "${label}"\n`;
+                
+                if (!el.querySelector('input, select, textarea')) return output;
+            } 
+            else if (['h1','h2','h3','h4'].includes(tag)) {
+                output += `${indent}# ${el.textContent.trim()}\n`;
+            }
+            else if (['header','footer','nav','main','section','article','form','table'].includes(tag)) {
+                output += `${indent}=== ${tag.toUpperCase()} ===\n`;
+            }
+            else {
+                const text = Array.from(el.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join(' ');
+                if (text.length > 60) output += `${indent}"${text.substring(0, 80)}"...\n`;
+            }
+
+            for (const child of el.children) {
+                output += walk(child, depth + 1);
+            }
+            return output;
+        }
+
+        return walk(document.body, 0);
+    })()''',
+
+    'act': r'''(function(id, action, value) {
+        const el = window.__interactionMap[id];
+        if (!el) return `Error: ID ${id} not found in interaction map. Run --blueprint first.`;
+        el.scrollIntoView({block: "center", inline: "nearest"});
+
+        if (action === 'click') {
+            el.click();
+            return `Clicked element [${id}]`;
+        }
+        else if (action === 'type') {
+            el.value = value;
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            return `Typed "${value}" into element [${id}]`;
+        }
+        else if (action === 'select') {
+            if (el.tagName !== 'SELECT') return `Error: Element [${id}] is not a <select> element`;
+            // Try to find option by value or text
+            let option = Array.from(el.options).find(opt =>
+                opt.value === value || opt.text === value || opt.text.includes(value)
+            );
+            if (!option) return `Error: Option "${value}" not found in select [${id}]`;
+            el.value = option.value;
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            return `Selected "${option.text}" in element [${id}]`;
+        }
+        else if (action === 'check' || action === 'uncheck') {
+            if (el.type !== 'checkbox' && el.type !== 'radio')
+                return `Error: Element [${id}] is not a checkbox or radio button`;
+            const shouldCheck = action === 'check';
+            if (el.checked !== shouldCheck) {
+                el.checked = shouldCheck;
+                el.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            return `${shouldCheck ? 'Checked' : 'Unchecked'} element [${id}]`;
+        }
+        else if (action === 'upload') {
+            if (el.type !== 'file') return `Error: Element [${id}] is not a file input`;
+            return `Error: File upload requires --upload-file flag (not supported via blueprint)`;
+        }
+        else if (action === 'focus') {
+            el.focus();
+            return `Focused element [${id}]`;
+        }
+        else if (action === 'clear') {
+            el.value = '';
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            return `Cleared element [${id}]`;
+        }
+        return `Unknown action: ${action}`;
+    })''',
+
+    'forms': '''JSON.stringify((function() {
+        const forms = Array.from(document.querySelectorAll('form'));
+        return forms.map(form => ({
+            action: form.action || 'none',
+            method: form.method || 'get',
+            id: form.id || undefined,
+            fields: Array.from(form.querySelectorAll('input, select, textarea')).map(field => ({
+                name: field.name || field.id || 'unnamed',
+                type: field.type || field.tagName.toLowerCase(),
+                required: field.required || undefined,
+                placeholder: field.placeholder || undefined,
+                value: field.type === 'password' ? '[hidden]' : (field.value ? '[has value]' : undefined)
+            }))
+        }));
+    })(), null, 2)''',
+
+    'tech-stack': '''JSON.stringify((function() {
+        const tech = { frameworks: [], libraries: [], analytics: [], other: [] };
+        if (window.React || document.querySelector('[data-reactroot]')) tech.frameworks.push('React');
+        if (window.Vue || document.querySelector('[data-v-]')) tech.frameworks.push('Vue');
+        if (window.angular || document.querySelector('[ng-version]')) tech.frameworks.push('Angular');
+        if (window.jQuery || window.$) tech.libraries.push('jQuery');
+        return tech;
+    })(), null, 2)''',
+
+    'navigation': '''JSON.stringify((function() {
+        const navElements = Array.from(document.querySelectorAll('nav, [role="navigation"], header a, .nav, .menu'));
+        const links = navElements.flatMap(nav => Array.from(nav.querySelectorAll('a')).map(a => ({
+                text: a.textContent.trim().substring(0, 30),
+                href: a.href,
+                external: a.hostname !== window.location.hostname
+            }))).filter(l => l.text);
+        const unique = [...new Map(links.map(l => [l.href, l])).values()];
+        return unique.slice(0, 25);
+    })(), null, 2)''',
+
+    'text-content': r'''(function() {
+        const main = document.querySelector('main, article, [role="main"], #content, .content');
+        if (!main) return 'No main content area found';
+        const clone = main.cloneNode(true);
+        clone.querySelectorAll('nav, header, footer, aside, [class*="ad-"], script, style').forEach(el => el.remove());
+        const text = clone.textContent.trim().replace(/\s+/g, ' ').substring(0, 1000);
+        return text || 'No text content found';
+    })()''',
+
+    'console-errors': '''JSON.stringify((function() {
+        return { note: 'Console access limited in this mode' };
+    })(), null, 2)''',
+
+    'network-status': '''(function() {
+        const resources = performance.getEntriesByType('resource');
+        return resources.filter(r => r.responseStatus > 0).map(r => {
+                const filename = r.name.split('/').pop().substring(0, 50);
+                return '[' + r.responseStatus + '] ' + filename;
+            }).join('\n');
+    })()''',
+
+    'inspect': r'''(function(selector) {
+        const el = document.querySelector(selector);
+        if (!el) return JSON.stringify({exists: false, selector: selector}, null, 2);
+
+        const rect = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+
+        // Get important attributes
+        const attrs = {};
+        for (const attr of el.attributes) {
+            attrs[attr.name] = attr.value.substring(0, 100);
+        }
+
+        // Check visibility
+        const isVisible = rect.width > 0 && rect.height > 0 &&
+                         style.visibility !== 'hidden' &&
+                         style.display !== 'none' &&
+                         style.opacity !== '0';
+
+        return JSON.stringify({
+            exists: true,
+            visible: isVisible,
+            selector: selector,
+            tagName: el.tagName,
+            id: el.id || null,
+            className: el.className || null,
+            textContent: (el.textContent || '').trim().substring(0, 100),
+            value: el.value !== undefined ? el.value : null,
+            attributes: attrs,
+            bbox: {
+                x: Math.round(rect.x),
+                y: Math.round(rect.y),
+                width: Math.round(rect.width),
+                height: Math.round(rect.height),
+                top: Math.round(rect.top),
+                left: Math.round(rect.left)
+            },
+            computedStyle: {
+                display: style.display,
+                visibility: style.visibility,
+                opacity: style.opacity,
+                position: style.position,
+                zIndex: style.zIndex
+            },
+            interactive: el.tagName.match(/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/i) !== null ||
+                        el.getAttribute('role') === 'button' ||
+                        el.hasAttribute('onclick'),
+            disabled: el.disabled || false,
+            href: el.href || null
+        }, null, 2);
+    })''',
+
+    'find-by-text': r'''(function(text, interactive_only) {
+        const elements = Array.from(document.querySelectorAll('*'));
+        const matches = [];
+
+        for (const el of elements) {
+            // Skip script, style, etc.
+            if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'IFRAME'].includes(el.tagName)) continue;
+
+            // Get direct text content (not from children)
+            const directText = Array.from(el.childNodes)
+                .filter(n => n.nodeType === Node.TEXT_NODE)
+                .map(n => n.textContent.trim())
+                .join(' ');
+
+            // Check if text matches (case-insensitive partial match)
+            const hasMatch = directText.toLowerCase().includes(text.toLowerCase()) ||
+                           (el.value && el.value.toLowerCase().includes(text.toLowerCase())) ||
+                           (el.placeholder && el.placeholder.toLowerCase().includes(text.toLowerCase())) ||
+                           (el.getAttribute('aria-label') && el.getAttribute('aria-label').toLowerCase().includes(text.toLowerCase()));
+
+            if (!hasMatch) continue;
+
+            // Check if interactive
+            const isInteractive = el.tagName.match(/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/i) !== null ||
+                                el.getAttribute('role') === 'button' ||
+                                el.hasAttribute('onclick') ||
+                                el.hasAttribute('ng-click') ||
+                                el.style.cursor === 'pointer';
+
+            if (interactive_only && !isInteractive) continue;
+
+            // Check visibility
+            const rect = el.getBoundingClientRect();
+            const style = getComputedStyle(el);
+            const isVisible = rect.width > 0 && rect.height > 0 &&
+                             style.visibility !== 'hidden' &&
+                             style.display !== 'none' &&
+                             style.opacity !== '0';
+
+            if (!isVisible) continue;
+
+            // Generate CSS selector
+            let selector = el.tagName.toLowerCase();
+            if (el.id) selector += '#' + el.id;
+            else if (el.className) selector += '.' + el.className.split(' ').join('.');
+
+            matches.push({
+                text: directText.substring(0, 100) || el.value || el.placeholder || '',
+                tag: el.tagName,
+                selector: selector,
+                interactive: isInteractive,
+                bbox: {x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height)}
+            });
+        }
+
+        return JSON.stringify(matches, null, 2);
+    })''',
+
+    'find-by-label': r'''(function(labelText) {
+        // Find all labels matching the text
+        const labels = Array.from(document.querySelectorAll('label'));
+        const matches = [];
+
+        for (const label of labels) {
+            const text = label.textContent.trim();
+            if (!text.toLowerCase().includes(labelText.toLowerCase())) continue;
+
+            // Find associated input
+            let input = null;
+
+            // Method 1: for attribute
+            if (label.htmlFor) {
+                input = document.getElementById(label.htmlFor);
+            }
+
+            // Method 2: nested input
+            if (!input) {
+                input = label.querySelector('input, select, textarea');
+            }
+
+            if (!input) continue;
+
+            // Check visibility
+            const rect = input.getBoundingClientRect();
+            const style = getComputedStyle(input);
+            const isVisible = rect.width > 0 && rect.height > 0 &&
+                             style.visibility !== 'hidden' &&
+                             style.display !== 'none' &&
+                             style.opacity !== '0';
+
+            if (!isVisible) continue;
+
+            // Generate CSS selector
+            let selector = input.tagName.toLowerCase();
+            if (input.id) selector += '#' + input.id;
+            else if (input.name) selector = `${input.tagName.toLowerCase()}[name="${input.name}"]`;
+            else if (input.className) selector += '.' + input.className.split(' ').join('.');
+
+            matches.push({
+                label: text.substring(0, 100),
+                tag: input.tagName,
+                type: input.type || null,
+                name: input.name || null,
+                selector: selector,
+                value: input.value || '',
+                bbox: {x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height)}
+            });
+        }
+
+        return JSON.stringify(matches, null, 2);
+    })''',
+
+    'find-by-placeholder': r'''(function(placeholderText) {
+        const elements = Array.from(document.querySelectorAll('input[placeholder], textarea[placeholder]'));
+        const matches = [];
+
+        for (const el of elements) {
+            const placeholder = el.getAttribute('placeholder');
+            if (!placeholder || !placeholder.toLowerCase().includes(placeholderText.toLowerCase())) continue;
+
+            // Check visibility
+            const rect = el.getBoundingClientRect();
+            const style = getComputedStyle(el);
+            const isVisible = rect.width > 0 && rect.height > 0 &&
+                             style.visibility !== 'hidden' &&
+                             style.display !== 'none' &&
+                             style.opacity !== '0';
+
+            if (!isVisible) continue;
+
+            // Generate CSS selector
+            let selector = el.tagName.toLowerCase();
+            if (el.id) selector += '#' + el.id;
+            else if (el.name) selector = `${el.tagName.toLowerCase()}[name="${el.name}"]`;
+            else if (el.className) selector += '.' + el.className.split(' ').join('.');
+
+            matches.push({
+                placeholder: placeholder,
+                tag: el.tagName,
+                type: el.type || null,
+                name: el.name || null,
+                selector: selector,
+                value: el.value || '',
+                bbox: {x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height)}
+            });
+        }
+
+        return JSON.stringify(matches, null, 2);
+    })''',
+}
+
+def get_ws_url(tab_index=None, tab_url=None, tab_title=None, auto_start=True):
+    """Get WebSocket URL for a specific tab by index, URL pattern, or title pattern.
+
+    Args:
+        tab_index: Target tab by index (0-based)
+        tab_url: Target tab by URL substring match
+        tab_title: Target tab by title substring match
+        auto_start: If True, automatically start Chrome if not running
+    """
+    try:
+        def try_connect():
+            response = requests.get(f'http://{HOST}:{PORT}/json', timeout=5)
+            return response.json()
+
+        try:
+            tabs = try_connect()
+        except requests.exceptions.ConnectionError:
+            if not auto_start:
+                return None, f"Error: Could not connect to Chrome DevTools on port {PORT}.", 1
+
+            # Auto-start Chrome
+            success, error = ensure_chrome_running()
+            if not success:
+                return None, error, 1
+
+            # Retry connection
+            try:
+                tabs = try_connect()
+            except requests.exceptions.ConnectionError:
+                return None, f"Error: Could not connect to Chrome DevTools on port {PORT} after starting Chrome.", 1
+
+        pages = [t for t in tabs if t.get('type') == 'page']
+        if not pages:
+            return None, "Error: No open pages found. Use --goto URL to navigate.", 1
+
+        selected_page = None
+
+        # Priority: index > url > title > first tab
+        if tab_index is not None:
+            if tab_index >= len(pages):
+                return None, f"Error: Tab index {tab_index} out of range (0-{len(pages)-1})", 1
+            selected_page = pages[tab_index]
+        elif tab_url:
+            # Find tab matching URL pattern (case-insensitive substring match)
+            selected_page = next((p for p in pages if tab_url.lower() in p.get('url', '').lower()), None)
+            if not selected_page:
+                available = '\n  '.join([f"[{i}] {p.get('url', 'unknown')}" for i, p in enumerate(pages)])
+                return None, f"Error: No tab found matching URL '{tab_url}'\nAvailable tabs:\n  {available}", 1
+        elif tab_title:
+            # Find tab matching title pattern (case-insensitive substring match)
+            selected_page = next((p for p in pages if tab_title.lower() in p.get('title', '').lower()), None)
+            if not selected_page:
+                available = '\n  '.join([f"[{i}] {p.get('title', 'Untitled')}" for i, p in enumerate(pages)])
+                return None, f"Error: No tab found matching title '{tab_title}'\nAvailable tabs:\n  {available}", 1
+        else:
+            selected_page = pages[0]
+
+        ws_url = selected_page.get('webSocketDebuggerUrl')
+        if not ws_url:
+            return None, "Error: Could not get WebSocket URL for tab.", 1
+
+        # Print which tab was selected for clarity
+        tab_info = f"{selected_page.get('title', 'Untitled')[:50]} - {selected_page.get('url', 'unknown')[:60]}"
+        print(f"Using tab: {tab_info}")
+
+        return ws_url, None, 0
+    except Exception as e:
+        return None, f"Error: {e}", 1
+
+def execute_on_socket(ws, payload_js, pretty=False, raw=False):
+    """Execute JS on an open WebSocket."""
+    try:
+        ws.send(json.dumps({"id": 2, "method": "Runtime.evaluate", "params": {"expression": payload_js, "returnByValue": True, "awaitPromise": True}}))
+        response = None
+        while True:
+            resp = json.loads(ws.recv())
+            if 'id' in resp and resp['id'] == 2: response = resp; break
+        if not response: return "Error: Could not get response from JavaScript execution", 1
+        if 'exceptionDetails' in response['result']:
+            exception = response['result']['exceptionDetails']
+            error_msg = exception.get('exception', {}).get('description')
+            if not error_msg: error_msg = f"{exception.get('text', 'Error')}: {exception.get('exception', {}).get('value', 'Unknown error')}"
+            return f"JS Error: {error_msg}", 1
+        if 'result' in response and 'result' in response['result']:
+            result = response['result']['result']
+            if 'value' in result:
+                value = result['value']
+                if isinstance(value, str):
+                    try:
+                        parsed = json.loads(value)
+                        if pretty: return json.dumps(parsed, indent=2), 0
+                        else: return value, 0
+                    except: return value, 0
+                else:
+                    if pretty: return json.dumps(value, indent=2), 0
+                    return str(value), 0
+            elif result.get('type') == 'undefined': return "undefined", 0
+            elif result.get('type') == 'null': return "null", 0
+            else: return json.dumps(result, indent=2 if pretty else None), 0
+        return json.dumps(response, indent=2 if pretty else None), 0
+    except Exception as e: return f"Error: {e}", 1
+
+def navigate_to_url(ws, url):
+    """Navigate to a URL using Page.navigate."""
+    try:
+        ws.send(json.dumps({"id": 90, "method": "Page.enable"})); ws.recv()
+        print(f"Navigating to {url}...")
+        ws.send(json.dumps({"id": 91, "method": "Page.navigate", "params": {"url": url}}))
+        response = None
+        while True:
+            resp = json.loads(ws.recv())
+            if 'id' in resp and resp['id'] == 91:
+                response = resp
+                break
+        if 'result' in response:
+            frame_id = response['result'].get('frameId', 'unknown')
+            return f"Navigated to {url}", 0
+        else:
+            return f"Error navigating: {response}", 1
+    except Exception as e:
+        return f"Error navigating to URL: {e}", 1
+
+def take_screenshot(ws, filename):
+    """Capture screenshot via Page.captureScreenshot."""
+    try:
+        import base64
+        ws.send(json.dumps({"id": 10, "method": "Page.enable"})); ws.recv()
+        print(f"Capturing screenshot to {filename}...")
+        ws.send(json.dumps({"id": 11, "method": "Page.captureScreenshot", "params": {"format": "png"}}))
+        response = None
+        while True:
+            resp = json.loads(ws.recv())
+            if 'id' in resp and resp['id'] == 11: response = resp; break
+        if 'result' in response and 'data' in response['result']:
+            data = base64.b64decode(response['result']['data'])
+            with open(filename, 'wb') as f: f.write(data)
+            return f"Screenshot saved to {filename}", 0
+        else: return f"Error capturing screenshot: {response}", 1
+    except Exception as e: return f"Error taking screenshot: {e}", 1
+
+def take_element_screenshot(ws, selector, filename, padding=10):
+    """Capture screenshot of a specific element with optional padding."""
+    try:
+        import base64
+
+        # Enable Page domain
+        ws.send(json.dumps({"id": 10, "method": "Page.enable"})); ws.recv()
+
+        # Get element bounding box
+        ws.send(json.dumps({"id": 80, "method": "DOM.getDocument"}))
+        while True:
+            resp = json.loads(ws.recv())
+            if 'id' in resp and resp['id'] == 80: root_node_id = resp['result']['root']['nodeId']; break
+
+        ws.send(json.dumps({"id": 81, "method": "DOM.querySelector", "params": {"nodeId": root_node_id, "selector": selector}}))
+        node_id = None
+        while True:
+            resp = json.loads(ws.recv())
+            if 'id' in resp and resp['id'] == 81: node_id = resp['result']['nodeId']; break
+
+        if not node_id or node_id == 0:
+            return f"Element not found: {selector}", 1
+
+        ws.send(json.dumps({"id": 82, "method": "DOM.getBoxModel", "params": {"nodeId": node_id}}))
+        while True:
+            resp = json.loads(ws.recv())
+            if 'id' in resp and resp['id'] == 82:
+                if 'error' in resp:
+                    return f"Could not get element box model: {resp['error']['message']}", 1
+                box_model = resp['result']['model']
+                break
+
+        # Get content box coordinates [x1, y1, x2, y2, x3, y3, x4, y4]
+        content = box_model['content']
+        x = min(content[0], content[6])  # leftmost x
+        y = min(content[1], content[3])  # topmost y
+        width = max(content[2], content[4]) - x
+        height = max(content[5], content[7]) - y
+
+        # Add padding
+        x = max(0, x - padding)
+        y = max(0, y - padding)
+        width = width + (2 * padding)
+        height = height + (2 * padding)
+
+        print(f"Capturing element '{selector}' at ({x:.0f}, {y:.0f}) {width:.0f}x{height:.0f}...")
+
+        # Capture screenshot with clip
+        ws.send(json.dumps({
+            "id": 83,
+            "method": "Page.captureScreenshot",
+            "params": {
+                "format": "png",
+                "clip": {
+                    "x": x,
+                    "y": y,
+                    "width": width,
+                    "height": height,
+                    "scale": 1
+                }
+            }
+        }))
+
+        response = None
+        while True:
+            resp = json.loads(ws.recv())
+            if 'id' in resp and resp['id'] == 83: response = resp; break
+
+        if 'result' in response and 'data' in response['result']:
+            data = base64.b64decode(response['result']['data'])
+            with open(filename, 'wb') as f: f.write(data)
+            return f"Element screenshot saved to {filename} ({width:.0f}x{height:.0f}px)", 0
+        else:
+            return f"Error capturing element screenshot: {response}", 1
+
+    except Exception as e:
+        return f"Error taking element screenshot: {e}", 1
+
+def get_element_center(ws, selector):
+    """Find element center coordinates."""
+    ws.send(json.dumps({"id": 20, "method": "DOM.getDocument"}));
+    while True:
+        resp = json.loads(ws.recv())
+        if 'id' in resp and resp['id'] == 20: root_node_id = resp['result']['root']['nodeId']; break
+    ws.send(json.dumps({"id": 21, "method": "DOM.querySelector", "params": {"nodeId": root_node_id, "selector": selector}}))
+    node_id = None
+    while True:
+        resp = json.loads(ws.recv())
+        if 'id' in resp and resp['id'] == 21: node_id = resp['result']['nodeId']; break
+    if not node_id: return None, f"Element not found: {selector}"
+    ws.send(json.dumps({"id": 22, "method": "DOM.getBoxModel", "params": {"nodeId": node_id}}))
+    x, y = 0, 0
+    while True:
+        resp = json.loads(ws.recv())
+        if 'id' in resp and resp['id'] == 22:
+            if 'error' in resp: return None, f"Could not get box model: {resp['error']['message']}"
+            content = resp['result']['model']['content']
+            x = (content[0] + content[2]) / 2; y = (content[1] + content[5]) / 2; break
+    return (x, y), None
+
+def perform_click(ws, selector):
+    """Perform a native mouse click on the element."""
+    coords, error = get_element_center(ws, selector)
+    if error: return error, 1
+    x, y = coords
+    ws.send(json.dumps({"id": 30, "method": "Input.dispatchMouseEvent", "params": {"type": "mousePressed", "x": x, "y": y, "button": "left", "clickCount": 1}})); ws.recv() 
+    ws.send(json.dumps({"id": 31, "method": "Input.dispatchMouseEvent", "params": {"type": "mouseReleased", "x": x, "y": y, "button": "left", "clickCount": 1}})); ws.recv() 
+    return f"Clicked '{selector}' at ({x}, {y})", 0
+
+def perform_type(ws, text):
+    """Type text using native key events."""
+    for char in text:
+        ws.send(json.dumps({"id": 40, "method": "Input.dispatchKeyEvent", "params": {"type": "char", "text": char}})); ws.recv()
+    return f"Typed '{text}'", 0
+
+def perform_key(ws, key):
+    """Press a special key."""
+    ws.send(json.dumps({"id": 50, "method": "Input.dispatchKeyEvent", "params": {"type": "keyDown", "key": key}})); ws.recv()
+    ws.send(json.dumps({"id": 51, "method": "Input.dispatchKeyEvent", "params": {"type": "keyUp", "key": key}})); ws.recv()
+    return f"Pressed '{key}'", 0
+
+def set_device(ws, device_name):
+    """Emulate a specific device."""
+    devices = {
+        'desktop': {'width': 1920, 'height': 1080, 'mobile': False, 'ua': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'},
+        'iphone': {'width': 390, 'height': 844, 'mobile': True, 'ua': 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1'},
+        'ipad': {'width': 820, 'height': 1180, 'mobile': True, 'ua': 'Mozilla/5.0 (iPad; CPU OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1'},
+        'pixel': {'width': 412, 'height': 915, 'mobile': True, 'ua': 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36'}
+    }
+    if device_name not in devices: return f"Unknown device: {device_name}", 1
+    d = devices[device_name]
+    ws.send(json.dumps({"id": 60, "method": "Network.setUserAgentOverride", "params": {"userAgent": d['ua']}})); ws.recv()
+    ws.send(json.dumps({"id": 61, "method": "Emulation.setDeviceMetricsOverride", "params": {"width": d['width'], "height": d['height'], "deviceScaleFactor": 2 if d['mobile'] else 1, "mobile": d['mobile']}})); ws.recv()
+    ws.send(json.dumps({"id": 62, "method": "Emulation.setTouchEmulationEnabled", "params": {"enabled": d['mobile']}})); ws.recv()
+    return f"Emulating {device_name} ({d['width']}x{d['height']})", 0
+
+def get_accessibility_tree(ws, max_depth=None, role_filter=None, interactive_only=False, table_format=False):
+    """Get the full accessibility tree using CDP Accessibility domain.
+
+    Args:
+        max_depth: Maximum depth to traverse (None = unlimited)
+        role_filter: Comma-separated roles to include (e.g., "button,link,textbox")
+        interactive_only: Only include focusable elements
+        table_format: Output as table instead of JSON tree
+    """
+    try:
+        # Enable Accessibility domain
+        ws.send(json.dumps({"id": 100, "method": "Accessibility.enable"}))
+        ws.recv()
+
+        # Get the full AX tree
+        ws.send(json.dumps({"id": 101, "method": "Accessibility.getFullAXTree"}))
+
+        response = None
+        while True:
+            resp = json.loads(ws.recv())
+            if 'id' in resp and resp['id'] == 101:
+                response = resp
+                break
+
+        if 'result' in response and 'nodes' in response['result']:
+            nodes = response['result']['nodes']
+
+            # Build a tree structure from the flat node list
+            nodes_by_id = {node['nodeId']: node for node in nodes}
+
+            # Parse role filter
+            role_set = set()
+            if role_filter:
+                role_set = {r.strip().lower() for r in role_filter.split(',')}
+
+            def should_include(node):
+                """Check if node should be included based on filters."""
+                # Check interactive filter
+                if interactive_only:
+                    is_focusable = False
+                    if 'properties' in node:
+                        for prop in node['properties']:
+                            if prop['name'] == 'focusable' and prop.get('value', {}).get('value'):
+                                is_focusable = True
+                                break
+                    if not is_focusable:
+                        return False
+
+                # Check role filter
+                if role_set:
+                    role = node.get('role', {}).get('value', '').lower()
+                    if role not in role_set:
+                        return False
+
+                return True
+
+            def build_tree(node_id, current_depth=0):
+                if node_id not in nodes_by_id:
+                    return None
+
+                # Check depth limit
+                if max_depth is not None and current_depth > max_depth:
+                    return None
+
+                node = nodes_by_id[node_id]
+
+                # Check if this node should be included
+                include_this_node = should_include(node)
+
+                tree_node = {
+                    'role': node.get('role', {}).get('value', 'unknown'),
+                    'name': node.get('name', {}).get('value', ''),
+                }
+
+                # Add optional properties
+                if 'value' in node and 'value' in node['value']:
+                    tree_node['value'] = node['value']['value']
+                if 'description' in node and 'value' in node['description']:
+                    tree_node['description'] = node['description']['value']
+                if 'properties' in node:
+                    for prop in node['properties']:
+                        if prop['name'] == 'focusable' and prop.get('value', {}).get('value'):
+                            tree_node['focusable'] = True
+                        elif prop['name'] == 'disabled' and prop.get('value', {}).get('value'):
+                            tree_node['disabled'] = True
+                        elif prop['name'] == 'required' and prop.get('value', {}).get('value'):
+                            tree_node['required'] = True
+                        elif prop['name'] == 'level':
+                            tree_node['level'] = prop.get('value', {}).get('value')
+                        elif prop['name'] == 'live':
+                            tree_node['live'] = prop.get('value', {}).get('value')
+
+                # Add children
+                children = []
+                if 'childIds' in node and node['childIds']:
+                    for child_id in node['childIds']:
+                        child = build_tree(child_id, current_depth + 1)
+                        if child:
+                            children.append(child)
+
+                # If this node doesn't match filters but has matching children, include it as a passthrough
+                if not include_this_node and children:
+                    # Return children promoted up (flatten this level)
+                    if len(children) == 1:
+                        return children[0]
+                    else:
+                        # Keep structure but mark as filtered
+                        tree_node['_filtered'] = True
+                        tree_node['children'] = children
+                        return tree_node
+
+                # If this node matches and has children, include both
+                if include_this_node:
+                    if children:
+                        tree_node['children'] = children
+                    return tree_node
+
+                # Node doesn't match and has no matching children
+                return None
+
+            # Find root node (usually the first one or one without parentId)
+            root_id = nodes[0]['nodeId'] if nodes else None
+            if root_id:
+                tree = build_tree(root_id)
+                if tree:
+                    if table_format:
+                        # Flatten tree into a list for table output
+                        flat_items = []
+
+                        def flatten_tree(node, depth=0):
+                            """Recursively flatten tree nodes."""
+                            if node and not node.get('_filtered'):
+                                role = node.get('role', '')
+                                name = node.get('name', '')
+                                value = node.get('value', '')
+                                description = node.get('description', '')
+
+                                # Build text field (combine name, value, description)
+                                text_parts = []
+                                if name:
+                                    text_parts.append(name)
+                                if value and value != name:
+                                    text_parts.append(f"[{value}]")
+                                if description and description not in [name, value]:
+                                    text_parts.append(f"({description})")
+
+                                text = ' '.join(text_parts)
+
+                                # Add to flat list if it has meaningful content
+                                if role or text:
+                                    flat_items.append({
+                                        'role': role,
+                                        'text': text[:80] if text else '',
+                                        'focusable': node.get('focusable', False),
+                                        'disabled': node.get('disabled', False),
+                                    })
+
+                            # Process children
+                            if node and 'children' in node:
+                                for child in node['children']:
+                                    flatten_tree(child, depth + 1)
+
+                        flatten_tree(tree)
+
+                        if not flat_items:
+                            return "No accessibility tree nodes found matching filters", 1
+
+                        # Format as table
+                        output_lines = []
+                        output_lines.append(f"{'ROLE':<20} | {'TEXT':<80}")
+                        output_lines.append("-" * 104)
+
+                        for item in flat_items:
+                            role = item['role'][:20]
+                            text = item['text'][:80]
+
+                            # Add indicators for state
+                            if item['disabled']:
+                                role = f"{role} [disabled]"
+                            elif item['focusable']:
+                                role = f"{role} *"
+
+                            output_lines.append(f"{role:<20} | {text:<80}")
+
+                        return '\n'.join(output_lines), 0
+                    else:
+                        return json.dumps(tree, indent=2), 0
+                else:
+                    return "No accessibility tree nodes found matching filters", 1
+            else:
+                return "No accessibility tree nodes found", 1
+        else:
+            return f"Error getting accessibility tree: {response}", 1
+
+    except Exception as e:
+        return f"Error getting accessibility tree: {e}", 1
+
+def manage_cookies(ws, save_path=None, load_path=None, clear=False):
+    """Save, Load, or Clear cookies."""
+    if clear: ws.send(json.dumps({"id": 72, "method": "Network.clearBrowserCookies"})); ws.recv(); return "Cleared all browser cookies", 0
+    if save_path:
+        ws.send(json.dumps({"id": 70, "method": "Network.getAllCookies"}));
+        while True:
+            resp = json.loads(ws.recv())
+            if 'id' in resp and resp['id'] == 70: cookies = resp['result']['cookies']; break
+        try:
+            with open(save_path, 'w') as f: json.dump(cookies, f, indent=2)
+            return f"Saved {len(cookies)} cookies to {save_path}", 0
+        except Exception as e: return f"Error saving cookies: {e}", 1
+    if load_path:
+        try:
+            with open(load_path, 'r') as f: cookies = json.load(f)
+        except Exception as e: return f"Error reading cookie file: {e}", 1
+        count = 0
+        for c in cookies:
+            if 'session' in c: del c['session']
+            if 'size' in c: del c['size']
+            ws.send(json.dumps({"id": 71, "method": "Network.setCookie", "params": c})); ws.recv(); count += 1
+        return f"Loaded {count} cookies from {load_path}", 0
+    return "No action specified", 0
+
+def execute_js(payload_js, tab_index=None, tab_url=None, tab_title=None, pretty=False, raw=False,
+               screenshot=None, screenshot_element=None, screenshot_element_selector=None, screenshot_padding=10,
+               click_selector=None, type_text=None, press_key=None,
+               device=None, save_cookies=None, load_cookies=None, clear_cookies=False, goto_url=None,
+               ax_tree=False, ax_depth=None, ax_filter=None, ax_interactive=False, ax_table=False):
+    ws_url, error, code = get_ws_url(tab_index, tab_url, tab_title)
+    if error: return error, code
+    try:
+        ws = websocket.create_connection(ws_url, timeout=10)
+        ws.send(json.dumps({"id": 1, "method": "Runtime.enable"})); ws.recv()
+        result = ""; result_code = 0
+        if device: res, code = set_device(ws, device); print(res)
+        if goto_url:
+            res, code = navigate_to_url(ws, goto_url)
+            if code != 0: ws.close(); return res, code
+            print(res)
+            if not payload_js and not screenshot and not screenshot_element and not click_selector: ws.close(); return res, code
+        if save_cookies or load_cookies or clear_cookies:
+            res, code = manage_cookies(ws, save_cookies, load_cookies, clear_cookies)
+            if code != 0: ws.close(); return res, code
+            print(res)
+            if not payload_js and not screenshot and not screenshot_element and not click_selector: ws.close(); return res, code
+        if click_selector:
+            res, code = perform_click(ws, click_selector)
+            if code != 0: return res, code
+            print(res)
+        if type_text: res, code = perform_type(ws, type_text); print(res)
+        if press_key: res, code = perform_key(ws, press_key); print(res)
+        if screenshot:
+            res, code = take_screenshot(ws, screenshot)
+            if not payload_js and not screenshot_element: ws.close(); return res, code
+            print(res)
+        if screenshot_element and screenshot_element_selector:
+            res, code = take_element_screenshot(ws, screenshot_element_selector, screenshot_element, screenshot_padding)
+            if not payload_js: ws.close(); return res, code
+            print(res)
+        if ax_tree:
+            res, code = get_accessibility_tree(ws, max_depth=ax_depth, role_filter=ax_filter, interactive_only=ax_interactive, table_format=ax_table)
+            if not payload_js: ws.close(); return res, code
+            result = res; result_code = code
+        if payload_js: result, result_code = execute_on_socket(ws, payload_js, pretty, raw)
+        ws.close()
+        return result, result_code
+    except Exception as e: return f"Error: {e}", 1
+
+def run_repl(tab_index=None, tab_url=None, tab_title=None, pretty=False, raw=False):
+    """Interactive REPL mode."""
+    print(f"Chrome Injector REPL (Port {PORT})")
+    print("Type 'exit', 'quit', or Ctrl+C to stop.")
+    ws_url, error, code = get_ws_url(tab_index, tab_url, tab_title)
+    if error: print(error); return code
+    try:
+        ws = websocket.create_connection(ws_url, timeout=10)
+        ws.send(json.dumps({"id": 1, "method": "Runtime.enable"})); ws.recv()
+        print("Connected. Enter JS code:")
+        while True:
+            try:
+                code = input("cx> ")
+                if code.strip().lower() in ['exit', 'quit']: break
+                if not code.strip(): continue
+                output, status = execute_on_socket(ws, code, pretty, raw)
+                print(output)
+            except KeyboardInterrupt: print("\nExiting..."); break
+            except Exception as e: print(f"Error: {e}"); break
+        ws.close()
+    except Exception as e: print(f"Connection Error: {e}"); return 1
+    return 0
+
+def list_tabs(auto_start=True):
+    """List all open tabs. Auto-starts Chrome if not running."""
+    try:
+        response = requests.get(f'http://{HOST}:{PORT}/json', timeout=5)
+        tabs = response.json()
+    except requests.exceptions.ConnectionError:
+        if not auto_start:
+            return f"Error: Could not connect to Chrome DevTools on port {PORT}.", 1
+
+        # Auto-start Chrome
+        success, error = ensure_chrome_running()
+        if not success:
+            return error, 1
+
+        # Retry
+        try:
+            response = requests.get(f'http://{HOST}:{PORT}/json', timeout=5)
+            tabs = response.json()
+        except:
+            return f"Error: Could not connect to Chrome DevTools on port {PORT} after starting Chrome.", 1
+    except Exception as e:
+        return f"Error: {e}", 1
+
+    pages = [t for t in tabs if t.get('type') == 'page']
+    output = f"Found {len(pages)} page(s) on port {PORT}:\n"
+    for i, page in enumerate(pages):
+        title = page.get('title', 'Untitled')
+        url = page.get('url', 'unknown')
+        output += f"  [{i}] {title}\n      {url}\n"
+    return output, 0
+
+def get_tab_info(tab_index=None, tab_url=None, tab_title=None):
+    """Get detailed info about a specific tab as JSON."""
+    try:
+        response = requests.get(f'http://{HOST}:{PORT}/json', timeout=5)
+        tabs = response.json()
+        pages = [t for t in tabs if t.get('type') == 'page']
+        if not pages: return "Error: No open pages found.", 1
+
+        selected_page = None
+        if tab_index is not None:
+            if tab_index >= len(pages):
+                return f"Error: Tab index {tab_index} out of range (0-{len(pages)-1})", 1
+            selected_page = pages[tab_index]
+        elif tab_url:
+            selected_page = next((p for p in pages if tab_url.lower() in p.get('url', '').lower()), None)
+            if not selected_page:
+                return f"Error: No tab found matching URL '{tab_url}'", 1
+        elif tab_title:
+            selected_page = next((p for p in pages if tab_title.lower() in p.get('title', '').lower()), None)
+            if not selected_page:
+                return f"Error: No tab found matching title '{tab_title}'", 1
+        else:
+            selected_page = pages[0]
+
+        # Build info object
+        info = {
+            'title': selected_page.get('title', 'Untitled'),
+            'url': selected_page.get('url', 'unknown'),
+            'id': selected_page.get('id'),
+            'type': selected_page.get('type'),
+            'description': selected_page.get('description', ''),
+            'devtoolsFrontendUrl': selected_page.get('devtoolsFrontendUrl', ''),
+        }
+
+        return json.dumps(info, indent=2), 0
+    except Exception as e:
+        return f"Error: {e}", 1
+
+def main():
+    parser = argparse.ArgumentParser(
+        description='Chrome CDP JavaScript Injector - Chrome DevTools Protocol Edition',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=f'''
+Built-in helpers (use with --helper):
+  {', '.join(HELPERS.keys())}
+
+Examples:
+  %(prog)s --start "https://example.com"  # Start Chrome and open URL
+  %(prog)s "document.title"
+  %(prog)s --tab-url "youtube" --inspect "video"
+  %(prog)s --tab-url "youtube" --screenshot-element video.png --screenshot-selector "video"
+  %(prog)s --tab-title "grok" --helper page-info --pretty
+  %(prog)s --list-tabs
+  %(prog)s --blueprint
+  %(prog)s --act 12                    # Click element 12
+  %(prog)s --act 12 "some text"         # Type into element 12
+  %(prog)s --act 12 select "Option 1"   # Select dropdown option
+  %(prog)s --act 12 check               # Check checkbox
+
+Note: Chrome is auto-started with debugging enabled if not already running.
+        ''')
+
+    parser.add_argument('code', nargs='?', help='JavaScript code to execute')
+    parser.add_argument('--start', metavar='URL', help='Start Chrome with debugging and open URL')
+    parser.add_argument('--no-auto-start', action='store_true', help='Disable auto-starting Chrome if not running')
+    parser.add_argument('-t', '--tab', type=int, metavar='INDEX', help='Target specific tab by index (0-based)')
+    parser.add_argument('--tab-url', metavar='PATTERN', help='Target tab by URL substring match (e.g., "youtube.com")')
+    parser.add_argument('--tab-title', metavar='PATTERN', help='Target tab by title substring match (e.g., "Grok")')
+    parser.add_argument('-l', '--list-tabs', action='store_true', help='List all open tabs')
+    parser.add_argument('--tab-info', action='store_true', help='Get detailed JSON info about selected tab')
+    parser.add_argument('-p', '--pretty', action='store_true', help='Pretty-print JSON output')
+    parser.add_argument('-r', '--raw', action='store_true', help='Show raw CDP response')
+    parser.add_argument('-P', '--port', type=int, default=9222, help='Remote debugging port (default: 9222)')
+    parser.add_argument('-H', '--helper', choices=HELPERS.keys(), help='Use a built-in helper command')
+    parser.add_argument('-s', '--selector', metavar='CSS', help='Extract element using CSS selector')
+    parser.add_argument('-a', '--attr', metavar='ATTR', default='innerText', help='Attribute to extract (default: innerText)')
+    parser.add_argument('--list-helpers', action='store_true', help='List all available helper commands')
+    parser.add_argument('-f', '--file', metavar='FILE', help='Read JavaScript code from a file')
+    parser.add_argument('--repl', action='store_true', help='Start interactive REPL')
+    parser.add_argument('--screenshot', metavar='FILE', help='Capture screenshot to file')
+    parser.add_argument('--screenshot-element', metavar='FILE', help='Capture screenshot of specific element')
+    parser.add_argument('--screenshot-selector', metavar='CSS', help='CSS selector for element screenshot')
+    parser.add_argument('--screenshot-padding', type=int, default=10, metavar='PX', help='Padding around element screenshot (default: 10px)')
+    parser.add_argument('--click-selector', metavar='CSS', help='Click an element using native mouse events')
+    parser.add_argument('--type', metavar='TEXT', help='Type text using native keyboard events')
+    parser.add_argument('--key', metavar='KEY', help='Press a specific key (e.g., Enter, Tab)')
+    parser.add_argument('--list-interactable', nargs='?', const='__ALL__', metavar='FILTER', help='List interactable elements.')
+    parser.add_argument('--explore', nargs='?', const='body', metavar='SELECTOR', help='Explore DOM structure.')
+    parser.add_argument('--depth', type=int, default=2, help='Depth for exploration (default: 2)')
+    parser.add_argument('--inspect', metavar='SELECTOR', help='Inspect element: get comprehensive info (exists, visible, bbox, attributes, etc.)')
+    parser.add_argument('--blueprint', action='store_true', help='Generate LLM blueprint')
+    parser.add_argument('--act', nargs='+', metavar='ARGS', help='Interact with blueprint element. Usage: --act ID [ACTION] [VALUE]. Actions: click (default), type TEXT, select OPTION, check, uncheck, focus, clear')
+    parser.add_argument('--device', choices=['desktop', 'iphone', 'ipad', 'pixel'], help='Emulate a specific device')
+    parser.add_argument('--save-cookies', metavar='FILE', help='Save current session cookies to file')
+    parser.add_argument('--load-cookies', metavar='FILE', help='Load session cookies from file')
+    parser.add_argument('--clear-cookies', action='store_true', help='Clear all browser cookies')
+    parser.add_argument('--goto', metavar='URL', help='Navigate to a URL')
+    parser.add_argument('--find-by-text', metavar='TEXT', help='Find elements by visible text (case-insensitive)')
+    parser.add_argument('--find-by-label', metavar='TEXT', help='Find input by associated label text')
+    parser.add_argument('--find-by-placeholder', metavar='TEXT', help='Find input by placeholder text')
+    parser.add_argument('--interactive-only', action='store_true', help='For --find-by-text: only return interactive elements')
+    parser.add_argument('--accessibility-tree', action='store_true', help='Get accessibility tree (semantic page structure)')
+    parser.add_argument('--ax-depth', type=int, metavar='N', help='Max depth for accessibility tree (default: unlimited)')
+    parser.add_argument('--ax-filter', metavar='ROLES', help='Filter accessibility tree by roles (comma-separated, e.g., "button,link,textbox")')
+    parser.add_argument('--ax-interactive-only', action='store_true', help='Only show focusable elements in accessibility tree')
+    parser.add_argument('--ax-table', action='store_true', help='Format accessibility tree as table (like --list-interactable)')
+    parser.add_argument('--plugin', metavar='NAME', help='Load and use a plugin (e.g., --plugin reddit)')
+    parser.add_argument('--list-plugins', action='store_true', help='List all available plugins')
+
+    # Pre-parse to check for plugin loading - we need to add plugin args before full parse
+    pre_args, remaining = parser.parse_known_args()
+    loaded_plugin = None
+
+    if pre_args.list_plugins:
+        plugins = list_plugins()
+        if not plugins:
+            print("No plugins found in plugins/ directory")
+        else:
+            print("Available plugins:")
+            for name, version, desc in plugins:
+                print(f"\n  {name} (v{version}):\n    {desc}")
+        return 0
+
+    if pre_args.plugin:
+        loaded_plugin = load_plugin(pre_args.plugin)
+        if not loaded_plugin:
+            print(f"Error: Plugin '{pre_args.plugin}' not found in plugins/ directory")
+            return 1
+        # Add plugin-specific arguments
+        plugin_args = getattr(loaded_plugin, 'ARGUMENTS', [])
+        for arg_def in plugin_args:
+            name = arg_def.pop('name')
+            parser.add_argument(name, **arg_def)
+            arg_def['name'] = name  # Restore for future use
+
+    args = parser.parse_args(); global PORT; PORT = args.port
+    auto_start = not args.no_auto_start
+
+    if args.list_helpers:
+        print("Available helper commands"); [print(f"\n  {n}:\n    {c[:80]}...") for n, c in HELPERS.items()]; return 0
+
+    # Handle --start: explicitly start Chrome with a URL
+    if args.start:
+        success, error = ensure_chrome_running(url=args.start)
+        if not success:
+            print(error)
+            return 1
+        # If no other action specified, just list tabs to confirm
+        if not args.code and not args.helper and not args.goto:
+            output, code = list_tabs(auto_start=False)
+            print(output)
+            return code
+
+    if args.list_tabs: output, code = list_tabs(auto_start=auto_start); print(output); return code
+    if args.tab_info: output, code = get_tab_info(tab_index=args.tab, tab_url=args.tab_url, tab_title=args.tab_title); print(output); return code
+    if args.repl: return run_repl(tab_index=args.tab, tab_url=args.tab_url, tab_title=args.tab_title, pretty=args.pretty, raw=args.raw)
+
+    payload = None
+    if args.helper: payload = HELPERS[args.helper]
+    elif args.inspect:
+        selector = args.inspect.replace("'", "\\'")
+        js = HELPERS['inspect']
+        payload = f"({js})('{selector}')"
+    elif args.find_by_text:
+        text = args.find_by_text.replace("'", "\\'")
+        js = HELPERS['find-by-text']
+        interactive_only = 'true' if args.interactive_only else 'false'
+        payload = f"({js})('{text}', {interactive_only})"
+    elif args.find_by_label:
+        text = args.find_by_label.replace("'", "\\'")
+        js = HELPERS['find-by-label']
+        payload = f"({js})('{text}')"
+    elif args.find_by_placeholder:
+        text = args.find_by_placeholder.replace("'", "\\'")
+        js = HELPERS['find-by-placeholder']
+        payload = f"({js})('{text}')"
+    elif args.selector:
+        selector = args.selector.replace("'", "\'\'")
+        payload = f"document.querySelector('{selector}')?.{args.attr} || 'Element not found'"
+    elif args.file:
+        try:
+            with open(args.file, 'r') as f: payload = f.read()
+        except Exception as e: print(f"Error reading file: {e}"); return 1
+    elif args.code: payload = args.code
+    elif args.screenshot or args.screenshot_element or args.click_selector or args.type or args.key or args.list_interactable or args.explore or args.inspect or args.blueprint or args.act or args.device or args.save_cookies or args.load_cookies or args.clear_cookies or args.goto or args.accessibility_tree or args.start:
+        payload = None
+    elif loaded_plugin:
+        # Try to get payload from plugin
+        get_payload = getattr(loaded_plugin, 'get_payload', None)
+        if get_payload:
+            payload, error = get_payload(args)
+            if error:
+                print(f"Plugin error: {error}")
+                return 1
+            if not payload:
+                # Plugin didn't match any of its arguments, show help
+                print(f"Plugin '{args.plugin}' loaded. Available options:")
+                for arg_def in getattr(loaded_plugin, 'ARGUMENTS', []):
+                    print(f"  {arg_def['name']}: {arg_def.get('help', 'No description')}")
+                return 0
+    else: parser.print_help(); return 1
+
+    # Validate screenshot-element requires screenshot-selector
+    if args.screenshot_element and not args.screenshot_selector:
+        print("Error: --screenshot-element requires --screenshot-selector")
+        return 1
+
+    if args.list_interactable:
+        output, code = execute_js(HELPERS['interactable'], tab_index=args.tab, tab_url=args.tab_url, tab_title=args.tab_title)
+        if code == 0:
+            try:
+                data = json.loads(output); filter_val = args.list_interactable
+                if filter_val and filter_val != '__ALL__':
+                    f = filter_val.lower(); data = [i for i in data if f in i['tag'].lower() or f in i['text'].lower()]
+                print(f"{'TYPE':<8} | {'TEXT':<30} | {'SELECTOR'}"); print("-" * 80)
+                if not data: print(f"No match for '{filter_val}'.")
+                for i in data: print(f"{i['tag']:<8} | {i['text'].replace('\n',' ')[:30]:<30} | {i['selector']}")
+                return 0
+            except: print(output); return 0
+        else: print(output); return code
+
+    if args.explore:
+        js = HELPERS['explore']; sel = args.explore.replace("'", "\'\'")
+        payload = f"({js})('{sel}', {args.depth})"
+
+    if args.blueprint: payload = HELPERS['blueprint']
+
+    if args.act:
+        js = HELPERS['act']
+        act_id = args.act[0]
+
+        # Parse action: --act ID ACTION [VALUE]
+        # Examples:
+        #   --act 12              → click
+        #   --act 12 "text"       → type "text"
+        #   --act 12 select "Option 1"  → select "Option 1"
+        #   --act 12 check        → check checkbox
+        #   --act 12 uncheck      → uncheck checkbox
+        #   --act 12 focus        → focus element
+        #   --act 12 clear        → clear input
+
+        if len(args.act) == 1:
+            # Just ID → click
+            action = 'click'
+            val_str = 'null'
+        elif len(args.act) == 2:
+            # ID + value/action
+            second_arg = args.act[1]
+            # Check if it's a known action keyword
+            if second_arg in ['check', 'uncheck', 'focus', 'clear', 'click']:
+                action = second_arg
+                val_str = 'null'
+            else:
+                # It's a value to type
+                action = 'type'
+                val_str = f"'{second_arg}'"
+        else:
+            # ID + ACTION + VALUE (e.g., select "Option 1")
+            action = args.act[1]
+            val_str = f"'{args.act[2]}'"
+
+        payload = f"({js})({act_id}, '{action}', {val_str})"
+
+    output, code = execute_js(payload, tab_index=args.tab, tab_url=args.tab_url, tab_title=args.tab_title,
+                              pretty=args.pretty, raw=args.raw,
+                              screenshot=args.screenshot,
+                              screenshot_element=args.screenshot_element,
+                              screenshot_element_selector=args.screenshot_selector,
+                              screenshot_padding=args.screenshot_padding,
+                              click_selector=args.click_selector,
+                              type_text=args.type, press_key=args.key,
+                              device=args.device, save_cookies=args.save_cookies, load_cookies=args.load_cookies,
+                              clear_cookies=args.clear_cookies, goto_url=args.goto,
+                              ax_tree=args.accessibility_tree, ax_depth=args.ax_depth,
+                              ax_filter=args.ax_filter, ax_interactive=args.ax_interactive_only, ax_table=args.ax_table)
+    if output:
+        try:
+            print(output)
+        except BrokenPipeError:
+            # Suppress broken pipe error when output is piped to commands like head
+            sys.stderr.close()
+    return code
+
+if __name__ == "__main__":
+    sys.exit(main())

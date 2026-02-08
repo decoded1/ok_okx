@@ -1,0 +1,443 @@
+overview-api-resources-and-support-tutorials | Tutorials
+overview-api-resources-and-support-python-libraries | Python libraries
+overview-api-resources-and-support-customer-service | Customer service
+overview-api-key-creation-generating-an-api-key | Generating an API key
+overview-api-key-creation-api-key-permissions | API key permissions
+overview-api-key-creation-api-key-security | API key security
+overview-rest-authentication-making-requests | Making Requests
+overview-rest-authentication-signature | Signature
+overview-websocket-overview | Overview
+overview-websocket-connect | Connect
+overview-websocket-connection-count-limit | Connection count limit
+overview-websocket-login | Login
+overview-websocket-subscribe | Subscribe
+overview-websocket-unsubscribe | Unsubscribe
+overview-websocket-notification | Notification
+overview-demo-trading-services-demo-trading-explorer | Demo Trading Explorer
+overview-transaction-timeouts-rest-api | REST API
+overview-transaction-timeouts-websocket | WebSocket
+overview-rate-limits-trading-related-apis | Trading-related APIs
+overview-rate-limits-sub-account-rate-limit | Sub-account rate limit
+overview-rate-limits-fill-ratio-based-sub-account-rate-limit | Fill ratio based sub-account rate limit
+overview-rate-limits-best-practices | Best practices
+trading-account-rest-api-get-instruments | Get instruments | GET /api/v5/account/instruments
+trading-account-rest-api-get-balance | Get balance | GET /api/v5/account/balance
+trading-account-rest-api-get-positions | Get positions | GET /api/v5/account/positions
+trading-account-rest-api-get-positions-history | Get positions history | GET /api/v5/account/positions-history
+trading-account-rest-api-get-account-and-position-risk | Get account and position risk | GET /api/v5/account/account-position-risk
+trading-account-rest-api-get-bills-details-last-7-days | Get bills details (last 7 days) | GET /api/v5/account/bills
+trading-account-rest-api-get-bills-details-last-3-months | Get bills details (last 3 months) | GET /api/v5/account/bills-archive
+trading-account-rest-api-apply-bills-details-since-2021 | Apply bills details (since 2021) | POST /api/v5/account/bills-history-archive
+trading-account-rest-api-get-bills-details-since-2021 | Get bills details (since 2021) | GET /api/v5/account/bills-history-archive
+trading-account-rest-api-get-account-configuration | Get account configuration | GET /api/v5/account/config
+trading-account-rest-api-set-position-mode | Set position mode | POST /api/v5/account/set-position-mode
+trading-account-rest-api-set-leverage | Set leverage | POST /api/v5/account/set-leverage
+trading-account-rest-api-get-maximum-order-quantity | Get maximum order quantity | GET /api/v5/account/max-size
+trading-account-rest-api-get-maximum-available-balance-equity | Get maximum available balance/equity | GET /api/v5/account/max-avail-size
+trading-account-rest-api-increase-decrease-margin | Increase/decrease margin | POST /api/v5/account/position/margin-balance
+trading-account-rest-api-get-leverage | Get leverage | GET /api/v5/account/leverage-info
+trading-account-rest-api-get-leverage-estimated-info | Get leverage estimated info | GET /api/v5/account/adjust-leverage-info
+trading-account-rest-api-get-the-maximum-loan-of-instrument | Get the maximum loan of instrument | GET /api/v5/account/max-loan
+trading-account-rest-api-get-fee-rates | Get fee rates | GET /api/v5/account/trade-fee
+trading-account-rest-api-get-interest-accrued-data | Get interest accrued data | GET /api/v5/account/interest-accrued
+trading-account-rest-api-get-interest-rate | Get interest rate | GET /api/v5/account/interest-rate
+trading-account-rest-api-set-fee-type | Set fee type | POST /api/v5/account/set-fee-type
+trading-account-rest-api-set-greeks-pa-bs | Set greeks (PA/BS) | POST /api/v5/account/set-greeks
+trading-account-rest-api-isolated-margin-trading-settings | Isolated margin trading settings | POST /api/v5/account/set-isolated-mode
+trading-account-rest-api-get-maximum-withdrawals | Get maximum withdrawals | GET /api/v5/account/max-withdrawal
+trading-account-rest-api-get-account-risk-state | Get account risk state | GET /api/v5/account/risk-state
+trading-account-rest-api-get-borrow-interest-and-limit | Get borrow interest and limit | GET /api/v5/account/interest-limits
+trading-account-rest-api-manual-borrow-repay | Manual borrow / repay | POST /api/v5/account/spot-manual-borrow-repay
+trading-account-rest-api-set-auto-repay | Set auto repay | POST /api/v5/account/set-auto-repay
+trading-account-rest-api-get-borrow-repay-history | Get borrow/repay history | GET /api/v5/account/spot-borrow-repay-history
+trading-account-rest-api-position-builder-new | Position builder (new) | POST /api/v5/account/position-builder
+trading-account-rest-api-position-builder-trend-graph | Position builder trend graph | POST /api/v5/account/position-builder-graph
+trading-account-rest-api-set-risk-offset-amount | Set risk offset amount | POST /api/v5/account/set-riskOffset-amt
+trading-account-rest-api-get-greeks | Get Greeks | GET /api/v5/account/greeks
+trading-account-rest-api-get-pm-position-limitation | Get PM position limitation | GET /api/v5/account/position-tiers
+trading-account-rest-api-activate-option | Activate option | POST /api/v5/account/activate-option
+trading-account-rest-api-set-auto-loan | Set auto loan | POST /api/v5/account/set-auto-loan
+trading-account-rest-api-preset-account-mode-switch | Preset account mode switch | POST /api/v5/account/account-level-switch-preset
+trading-account-rest-api-precheck-account-mode-switch | Precheck account mode switch | GET /api/v5/account/set-account-switch-precheck
+trading-account-rest-api-set-account-mode | Set account mode | POST /api/v5/account/set-account-level
+trading-account-rest-api-set-collateral-assets | Set collateral assets | POST /api/v5/account/set-collateral-assets
+trading-account-rest-api-get-collateral-assets | Get collateral assets | GET /api/v5/account/collateral-assets
+trading-account-rest-api-reset-mmp-status | Reset MMP Status | POST /api/v5/account/mmp-reset
+trading-account-rest-api-set-mmp | Set MMP | POST /api/v5/account/mmp-config
+trading-account-rest-api-get-mmp-config | GET MMP Config | GET /api/v5/account/mmp-config
+trading-account-rest-api-move-positions | Move positions | POST /api/v5/account/move-positions
+trading-account-rest-api-get-move-positions-history | Get move positions history | GET /api/v5/account/move-positions-history
+trading-account-rest-api-set-auto-earn | Set auto earn | POST /api/v5/account/set-auto-earn
+trading-account-rest-api-set-settle-currency | Set settle currency | POST /api/v5/account/set-settle-currency
+trading-account-rest-api-set-trading-config | Set trading config | POST /api/v5/account/set-trading-config
+trading-account-rest-api-precheck-set-delta-neutral | Precheck set delta neutral | GET /api/v5/account/precheck-set-delta-neutral
+trading-account-websocket-account-channel | Account channel | /ws/v5/private (required login)
+trading-account-websocket-positions-channel | Positions channel | /ws/v5/private (required login)
+trading-account-websocket-balance-and-position-channel | Balance and position channel | /ws/v5/private (required login)
+trading-account-websocket-position-risk-warning | Position risk warning | /ws/v5/private (required login)
+trading-account-websocket-account-greeks-channel | Account greeks channel | /ws/v5/private (required login)
+order-book-trading-trade-post-place-order | POST / Place order | POST /api/v5/trade/order
+order-book-trading-trade-post-place-multiple-orders | POST / Place multiple orders | POST /api/v5/trade/batch-orders
+order-book-trading-trade-post-cancel-order | POST / Cancel order | POST /api/v5/trade/cancel-order
+order-book-trading-trade-post-cancel-multiple-orders | POST / Cancel multiple orders | POST /api/v5/trade/cancel-batch-orders
+order-book-trading-trade-post-amend-order | POST / Amend order | POST /api/v5/trade/amend-order
+order-book-trading-trade-post-amend-multiple-orders | POST / Amend multiple orders | POST /api/v5/trade/amend-batch-orders
+order-book-trading-trade-post-close-positions | POST / Close positions | POST /api/v5/trade/close-position
+order-book-trading-trade-get-order-details | GET / Order details | GET /api/v5/trade/order
+order-book-trading-trade-get-order-list | GET / Order List | GET /api/v5/trade/orders-pending
+order-book-trading-trade-get-order-history-last-7-days | GET / Order history (last 7 days) | GET /api/v5/trade/orders-history
+order-book-trading-trade-get-order-history-last-3-months | GET / Order history (last 3 months) | GET /api/v5/trade/orders-history-archive
+order-book-trading-trade-get-transaction-details-last-3-days | GET / Transaction details (last 3 days) | GET /api/v5/trade/fills
+order-book-trading-trade-get-transaction-details-last-3-months | GET / Transaction details (last 3 months) | GET /api/v5/trade/fills-history
+order-book-trading-trade-get-easy-convert-currency-list | GET / Easy convert currency list | GET /api/v5/trade/easy-convert-currency-list
+order-book-trading-trade-post-place-easy-convert | POST / Place easy convert | POST /api/v5/trade/easy-convert
+order-book-trading-trade-get-easy-convert-history | GET / Easy convert history | GET /api/v5/trade/easy-convert-history
+order-book-trading-trade-get-one-click-repay-currency-list | GET / One-click repay currency list | GET /api/v5/trade/one-click-repay-currency-list
+order-book-trading-trade-post-trade-one-click-repay | POST / Trade one-click repay | POST /api/v5/trade/one-click-repay
+order-book-trading-trade-get-one-click-repay-history | GET / One-click repay history | GET /api/v5/trade/one-click-repay-history
+order-book-trading-trade-get-one-click-repay-currency-list-new | GET / One-click repay currency list (New) | GET /api/v5/trade/one-click-repay-currency-list-v2
+order-book-trading-trade-post-trade-one-click-repay-new | POST / Trade one-click repay (New) | POST /api/v5/trade/one-click-repay-v2
+order-book-trading-trade-get-one-click-repay-history-new | GET / One-click repay history (New) | GET /api/v5/trade/one-click-repay-history-v2
+order-book-trading-trade-post-mass-cancel-order | POST / Mass cancel order | POST /api/v5/trade/mass-cancel
+order-book-trading-trade-post-cancel-all-after | POST / Cancel All After | POST /api/v5/trade/cancel-all-after
+order-book-trading-trade-get-account-rate-limit | GET / Account rate limit | GET /api/v5/trade/account-rate-limit
+order-book-trading-trade-post-order-precheck | POST / Order precheck | POST /api/v5/trade/order-precheck
+order-book-trading-trade-ws-order-channel | WS / Order channel | /ws/v5/private (required login)
+order-book-trading-trade-ws-fills-channel | WS / Fills channel | /ws/v5/private (required login)
+order-book-trading-trade-ws-place-order | WS / Place order | /ws/v5/private (required login)
+order-book-trading-trade-ws-place-multiple-orders | WS / Place multiple orders | /ws/v5/private (required login)
+order-book-trading-trade-ws-cancel-order | WS / Cancel order | /ws/v5/private (required login)
+order-book-trading-trade-ws-cancel-multiple-orders | WS / Cancel multiple orders | /ws/v5/private (required login)
+order-book-trading-trade-ws-amend-order | WS / Amend order | /ws/v5/private (required login)
+order-book-trading-trade-ws-amend-multiple-orders | WS / Amend multiple orders | /ws/v5/private (required login)
+order-book-trading-trade-ws-mass-cancel-order | WS / Mass cancel order | /ws/v5/private (required login)
+order-book-trading-algo-trading-post-place-algo-order | POST / Place algo order | POST /api/v5/trade/order-algo
+order-book-trading-algo-trading-post-cancel-algo-order | POST / Cancel algo order | POST /api/v5/trade/cancel-algos
+order-book-trading-algo-trading-post-amend-algo-order | POST / Amend algo order | POST /api/v5/trade/amend-algos
+order-book-trading-algo-trading-get-algo-order-details | GET / Algo order details | GET /api/v5/trade/order-algo
+order-book-trading-algo-trading-get-algo-order-list | GET / Algo order list | GET /api/v5/trade/orders-algo-pending
+order-book-trading-algo-trading-get-algo-order-history | GET / Algo order history | GET /api/v5/trade/orders-algo-history
+order-book-trading-algo-trading-ws-algo-orders-channel | WS / Algo orders channel | /ws/v5/business (required login)
+order-book-trading-algo-trading-ws-advance-algo-orders-channel | WS / Advance algo orders channel | /ws/v5/business (required login)
+order-book-trading-grid-trading-post-place-grid-algo-order | POST / Place grid algo order | POST /api/v5/tradingBot/grid/order-algo
+order-book-trading-grid-trading-post-amend-grid-algo-order-basic-param | POST / Amend grid algo order basic param | POST /api/v5/tradingBot/grid/amend-algo-basic-param
+order-book-trading-grid-trading-post-amend-grid-algo-order | POST / Amend grid algo order | POST /api/v5/tradingBot/grid/amend-order-algo
+order-book-trading-grid-trading-post-stop-grid-algo-order | POST / Stop grid algo order | POST /api/v5/tradingBot/grid/stop-order-algo
+order-book-trading-grid-trading-post-close-position-for-contract-grid | POST / Close position for contract grid | POST /api/v5/tradingBot/grid/close-position
+order-book-trading-grid-trading-post-cancel-close-position-order-for-contract-grid | POST / Cancel close position order for contract grid | POST /api/v5/tradingBot/grid/cancel-close-order
+order-book-trading-grid-trading-post-instant-trigger-grid-algo-order | POST / Instant trigger grid algo order | POST /api/v5/tradingBot/grid/order-instant-trigger
+order-book-trading-grid-trading-get-grid-algo-order-list | GET / Grid algo order list | GET /api/v5/tradingBot/grid/orders-algo-pending
+order-book-trading-grid-trading-get-grid-algo-order-history | GET / Grid algo order history | GET /api/v5/tradingBot/grid/orders-algo-history
+order-book-trading-grid-trading-get-grid-algo-order-details | GET / Grid algo order details | GET /api/v5/tradingBot/grid/orders-algo-details
+order-book-trading-grid-trading-get-grid-algo-sub-orders | GET / Grid algo sub orders | GET /api/v5/tradingBot/grid/sub-orders
+order-book-trading-grid-trading-get-grid-algo-order-positions | GET / Grid algo order positions | GET /api/v5/tradingBot/grid/positions
+order-book-trading-grid-trading-post-spot-grid-withdraw-income | POST / Spot grid withdraw income | POST /api/v5/tradingBot/grid/withdraw-income
+order-book-trading-grid-trading-post-compute-margin-balance | POST / Compute margin balance | POST /api/v5/tradingBot/grid/compute-margin-balance
+order-book-trading-grid-trading-post-adjust-margin-balance | POST / Adjust margin balance | POST /api/v5/tradingBot/grid/margin-balance
+order-book-trading-grid-trading-post-add-investment | POST / Add investment | POST /api/v5/tradingBot/grid/adjust-investment
+order-book-trading-grid-trading-get-grid-ai-parameter-public | GET / Grid AI parameter (public) | GET /api/v5/tradingBot/grid/ai-param
+order-book-trading-grid-trading-post-compute-min-investment-public | POST / Compute min investment (public) | POST /api/v5/tradingBot/grid/min-investment
+order-book-trading-grid-trading-get-rsi-back-testing-public | GET / RSI back testing (public) | GET /api/v5/tradingBot/public/rsi-back-testing
+order-book-trading-grid-trading-get-max-grid-quantity-public | GET / Max grid quantity (public) | GET /api/v5/tradingBot/grid/grid-quantity
+order-book-trading-grid-trading-ws-spot-grid-algo-orders-channel | WS / Spot grid algo orders channel | /ws/v5/business (required login)
+order-book-trading-grid-trading-ws-contract-grid-algo-orders-channel | WS / Contract grid algo orders channel | /ws/v5/business (required login)
+order-book-trading-grid-trading-ws-grid-positions-channel | WS / Grid positions channel | /ws/v5/business (required login)
+order-book-trading-grid-trading-ws-grid-sub-orders-channel | WS / Grid sub orders channel | /ws/v5/business (required login)
+order-book-trading-signal-bot-trading-post-create-signal | POST / Create signal | POST /api/v5/tradingBot/signal/create-signal
+order-book-trading-signal-bot-trading-get-signals | GET / Signals | GET /api/v5/tradingBot/signal/signals
+order-book-trading-signal-bot-trading-post-create-signal-bot | POST / Create signal bot | POST /api/v5/tradingBot/signal/order-algo
+order-book-trading-signal-bot-trading-post-cancel-signal-bots | POST / Cancel signal bots | POST /api/v5/tradingBot/signal/stop-order-algo
+order-book-trading-signal-bot-trading-post-adjust-margin-balance | POST / Adjust margin balance | POST /api/v5/tradingBot/signal/margin-balance
+order-book-trading-signal-bot-trading-post-amend-tpsl | POST / Amend TPSL | POST /api/v5/tradingBot/signal/amendTPSL
+order-book-trading-signal-bot-trading-post-set-instruments | POST / Set instruments | POST /api/v5/tradingBot/signal/set-instruments
+order-book-trading-signal-bot-trading-get-signal-bot-order-details | GET / Signal bot order details | GET /api/v5/tradingBot/signal/orders-algo-details
+order-book-trading-signal-bot-trading-get-active-signal-bot | GET / Active signal bot | GET /api/v5/tradingBot/signal/orders-algo-pending
+order-book-trading-signal-bot-trading-get-signal-bot-history | GET / Signal bot history | GET /api/v5/tradingBot/signal/orders-algo-history
+order-book-trading-signal-bot-trading-get-signal-bot-order-positions | GET / Signal bot order positions | GET /api/v5/tradingBot/signal/positions
+order-book-trading-signal-bot-trading-get-position-history | GET / Position history | GET /api/v5/tradingBot/signal/positions-history
+order-book-trading-signal-bot-trading-post-close-position | POST / Close position | POST /api/v5/tradingBot/signal/close-position
+order-book-trading-signal-bot-trading-post-place-sub-order | POST / Place sub order | POST /api/v5/tradingBot/signal/sub-order
+order-book-trading-signal-bot-trading-post-cancel-sub-order | POST / Cancel sub order | POST /api/v5/tradingBot/signal/cancel-sub-order
+order-book-trading-signal-bot-trading-get-signal-bot-sub-orders | GET / Signal bot sub orders | GET /api/v5/tradingBot/signal/sub-orders
+order-book-trading-signal-bot-trading-get-signal-bot-event-history | GET / Signal bot event history | GET /api/v5/tradingBot/signal/event-history
+order-book-trading-recurring-buy-post-place-recurring-buy-order | POST / Place recurring buy order | POST /api/v5/tradingBot/recurring/order-algo
+order-book-trading-recurring-buy-post-amend-recurring-buy-order | POST / Amend recurring buy order | POST /api/v5/tradingBot/recurring/amend-order-algo
+order-book-trading-recurring-buy-post-stop-recurring-buy-order | POST / Stop recurring buy order | POST /api/v5/tradingBot/recurring/stop-order-algo
+order-book-trading-recurring-buy-get-recurring-buy-order-list | GET / Recurring buy order list | GET /api/v5/tradingBot/recurring/orders-algo-pending
+order-book-trading-recurring-buy-get-recurring-buy-order-history | GET / Recurring buy order history | GET /api/v5/tradingBot/recurring/orders-algo-history
+order-book-trading-recurring-buy-get-recurring-buy-order-details | GET / Recurring buy order details | GET /api/v5/tradingBot/recurring/orders-algo-details
+order-book-trading-recurring-buy-get-recurring-buy-sub-orders | GET / Recurring buy sub orders | GET /api/v5/tradingBot/recurring/sub-orders
+order-book-trading-recurring-buy-ws-recurring-buy-orders-channel | WS / Recurring buy orders channel | /ws/v5/business (required login)
+order-book-trading-copy-trading-get-existing-lead-positions | GET / Existing lead positions
+order-book-trading-copy-trading-get-lead-position-history | GET / Lead position history
+order-book-trading-copy-trading-post-place-lead-stop-order | POST / Place lead stop order | POST /api/v5/copytrading/algo-order
+order-book-trading-copy-trading-post-close-lead-position | POST / Close lead position
+order-book-trading-copy-trading-get-leading-instruments | GET / Leading instruments
+order-book-trading-copy-trading-post-amend-leading-instruments | POST / Amend leading instruments
+order-book-trading-copy-trading-get-profit-sharing-details | GET / Profit sharing details
+order-book-trading-copy-trading-get-total-profit-sharing | GET / Total profit sharing
+order-book-trading-copy-trading-get-unrealized-profit-sharing-details | GET / Unrealized profit sharing details
+order-book-trading-copy-trading-get-total-unrealized-profit-sharing | GET / Total unrealized profit sharing
+order-book-trading-copy-trading-post-amend-profit-sharing-ratio | POST / Amend profit sharing ratio
+order-book-trading-copy-trading-get-account-configuration | GET / Account configuration
+order-book-trading-copy-trading-post-first-copy-settings | POST / First copy settings
+order-book-trading-copy-trading-post-amend-copy-settings | POST / Amend copy settings
+order-book-trading-copy-trading-post-stop-copying | POST / Stop copying
+order-book-trading-copy-trading-get-copy-settings | GET / Copy settings
+order-book-trading-copy-trading-get-my-lead-traders | GET / My lead traders
+order-book-trading-copy-trading-get-copy-trading-configuration | GET / Copy trading configuration
+order-book-trading-copy-trading-get-lead-trader-ranks | GET / Lead trader ranks
+order-book-trading-copy-trading-get-lead-trader-weekly-pnl | GET / Lead trader weekly pnl
+order-book-trading-copy-trading-get-lead-trader-daily-pnl | GET / Lead trader daily pnl
+order-book-trading-copy-trading-get-lead-trader-stats | GET / Lead trader stats
+order-book-trading-copy-trading-get-lead-trader-currency-preferences | GET / Lead trader currency preferences
+order-book-trading-copy-trading-get-lead-trader-current-lead-positions | GET / Lead trader current lead positions
+order-book-trading-copy-trading-get-lead-trader-lead-position-history | GET / Lead trader lead position history
+order-book-trading-copy-trading-get-copy-traders | GET / Copy traders
+order-book-trading-copy-trading-ws-lead-trading-notification-channel | WS / Lead trading notification channel | /ws/v5/business (required login)
+order-book-trading-market-data-get-tickers | GET / Tickers | GET /api/v5/market/tickers
+order-book-trading-market-data-get-ticker | GET / Ticker | GET /api/v5/market/ticker
+order-book-trading-market-data-get-order-book | GET / Order book | GET /api/v5/market/books
+order-book-trading-market-data-get-full-order-book | GET / Full order book | GET /api/v5/market/books-full
+order-book-trading-market-data-get-candlesticks | GET / Candlesticks | GET /api/v5/market/candles
+order-book-trading-market-data-get-candlesticks-history | GET / Candlesticks history | GET /api/v5/market/history-candles
+order-book-trading-market-data-get-trades | GET / Trades | GET /api/v5/market/trades
+order-book-trading-market-data-get-trades-history | GET / Trades history | GET /api/v5/market/history-trades
+order-book-trading-market-data-get-option-trades-by-instrument-family | GET / Option trades by instrument family | GET /api/v5/market/option/instrument-family-trades
+order-book-trading-market-data-get-option-trades | GET / Option trades | GET /api/v5/public/option-trades
+order-book-trading-market-data-get-24h-total-volume | GET / 24H total volume | GET /api/v5/market/platform-24-volume
+order-book-trading-market-data-get-call-auction-details | GET / Call auction details | GET /api/v5/market/call-auction-details
+order-book-trading-market-data-ws-tickers-channel | WS / Tickers channel | /ws/v5/public
+order-book-trading-market-data-ws-candlesticks-channel | WS / Candlesticks channel | /ws/v5/business
+order-book-trading-market-data-ws-trades-channel | WS / Trades channel | /ws/v5/public
+order-book-trading-market-data-ws-all-trades-channel | WS / All trades channel | /ws/v5/business
+order-book-trading-market-data-ws-order-book-channel | WS / Order book channel | /ws/v5/public
+order-book-trading-market-data-ws-option-trades-channel | WS / Option trades channel | /ws/v5/public
+order-book-trading-market-data-ws-call-auction-details-channel | WS / Call auction details channel | /ws/v5/public
+order-book-trading-sbe-market-data-overview | Overview
+order-book-trading-sbe-market-data-xml-schema | XML Schema
+order-book-trading-sbe-market-data-general-information | General Information
+order-book-trading-sbe-market-data-integration-information | Integration Information
+order-book-trading-sbe-market-data-sbe-order-book | SBE Order book | GET /api/v5/market/books-sbe
+order-book-trading-sbe-market-data-new-error-code | New error code
+order-book-trading-sbe-market-data-upgrade | Upgrade
+block-trading-rest-api-get-counterparties | Get Counterparties | GET /api/v5/rfq/counterparties
+block-trading-rest-api-create-rfq | Create RFQ | POST /api/v5/rfq/create-rfq
+block-trading-rest-api-cancel-rfq | Cancel RFQ | POST /api/v5/rfq/cancel-rfq
+block-trading-rest-api-cancel-multiple-rfqs | Cancel multiple RFQs | POST /api/v5/rfq/cancel-batch-rfqs
+block-trading-rest-api-cancel-all-rfqs | Cancel all RFQs | POST /api/v5/rfq/cancel-all-rfqs
+block-trading-rest-api-execute-quote | Execute Quote | POST /api/v5/rfq/execute-quote
+block-trading-rest-api-get-quote-products | Get Quote products | GET /api/v5/rfq/maker-instrument-settings
+block-trading-rest-api-set-quote-products | Set Quote products | POST /api/v5/rfq/maker-instrument-settings
+block-trading-rest-api-reset-mmp-status | Reset MMP status | POST /api/v5/rfq/mmp-reset
+block-trading-rest-api-set-mmp | Set MMP | POST /api/v5/rfq/mmp-config
+block-trading-rest-api-get-mmp-config | Get MMP Config | GET /api/v5/rfq/mmp-config
+block-trading-rest-api-create-quote | Create Quote | POST /api/v5/rfq/create-quote
+block-trading-rest-api-cancel-quote | Cancel Quote | POST /api/v5/rfq/cancel-quote
+block-trading-rest-api-cancel-multiple-quotes | Cancel multiple Quotes | POST /api/v5/rfq/cancel-batch-quotes
+block-trading-rest-api-cancel-all-quotes | Cancel all Quotes | POST /api/v5/rfq/cancel-all-quotes
+block-trading-rest-api-cancel-all-after | Cancel All After | POST /api/v5/rfq/cancel-all-after
+block-trading-rest-api-get-rfqs | Get rfqs | GET /api/v5/rfq/rfqs
+block-trading-rest-api-get-quotes | Get quotes | GET /api/v5/rfq/quotes
+block-trading-rest-api-get-trades | Get trades | GET /api/v5/rfq/trades
+block-trading-rest-api-get-block-tickers | Get block tickers | GET /api/v5/market/block-tickers
+block-trading-rest-api-get-block-ticker | Get block ticker | GET /api/v5/market/block-ticker
+block-trading-rest-api-get-public-multi-leg-transactions-of-block-trades | Get public multi-leg transactions of block trades | GET /api/v5/rfq/public-trades
+block-trading-rest-api-get-public-single-leg-transactions-of-block-trades | Get public single-leg transactions of block trades | GET /api/v5/public/block-trades
+block-trading-websocket-private-channel-rfqs-channel | Rfqs channel | /ws/v5/business (required login)
+block-trading-websocket-private-channel-quotes-channel | Quotes channel | /ws/v5/business (required login)
+block-trading-websocket-private-channel-structure-block-trades-channel | Structure block trades channel | /ws/v5/business (required login)
+block-trading-websocket-public-channel-public-structure-block-trades-channel | Public structure block trades channel | /ws/v5/business
+block-trading-websocket-public-channel-public-block-trades-channel | Public block trades channel | /ws/v5/business
+block-trading-websocket-public-channel-block-tickers-channel | Block tickers channel | /ws/v5/business
+spread-trading-introduction-basic-concepts | Basic Concepts
+spread-trading-introduction-high-level-workflow | High Level Workflow
+spread-trading-comprehensive-api-workflow-obtaining-available-spreads | Obtaining Available Spreads
+spread-trading-comprehensive-api-workflow-retrieving-your-orders | Retrieving Your Orders
+spread-trading-comprehensive-api-workflow-retrieving-your-trades | Retrieving Your Trades
+spread-trading-comprehensive-api-workflow-submitting-an-order | Submitting an Order
+spread-trading-comprehensive-api-workflow-spread-states | Spread States
+spread-trading-comprehensive-api-workflow-trade-lifecycle | Trade Lifecycle
+spread-trading-comprehensive-api-workflow-order-state | Order State
+spread-trading-comprehensive-api-workflow-trade-state | Trade State
+spread-trading-comprehensive-api-workflow-all-trades | All Trades
+spread-trading-rest-api-place-order | Place order | POST /api/v5/sprd/order
+spread-trading-rest-api-cancel-order | Cancel order | POST /api/v5/sprd/cancel-order
+spread-trading-rest-api-cancel-all-orders | Cancel All orders | POST /api/v5/sprd/mass-cancel
+spread-trading-rest-api-amend-order | Amend order | POST /api/v5/sprd/amend-order
+spread-trading-rest-api-get-order-details | Get order details | GET /api/v5/sprd/order
+spread-trading-rest-api-get-active-orders | Get active orders | GET /api/v5/sprd/orders-pending
+spread-trading-rest-api-get-orders-last-21-days | Get orders (last 21 days) | GET /api/v5/sprd/orders-history
+spread-trading-rest-api-get-orders-history-last-3-months | Get orders history (last 3 months) | GET /api/v5/sprd/orders-history-archive
+spread-trading-rest-api-get-trades-last-7-days | Get trades (last 7 days) | GET /api/v5/sprd/trades
+spread-trading-rest-api-get-spreads-public | Get Spreads (Public) | GET /api/v5/sprd/spreads
+spread-trading-rest-api-get-order-book-public | Get order book (Public) | GET /api/v5/sprd/books
+spread-trading-rest-api-get-ticker-public | Get ticker (Public) | GET /api/v5/market/sprd-ticker
+spread-trading-rest-api-get-public-trades-public | Get public trades (Public) | GET /api/v5/sprd/public-trades
+spread-trading-rest-api-get-candlesticks | Get candlesticks | GET /api/v5/market/sprd-candles
+spread-trading-rest-api-get-candlesticks-history | Get candlesticks history | GET /api/v5/market/sprd-history-candles
+spread-trading-rest-api-cancel-all-after | Cancel All After | POST /api/v5/sprd/cancel-all-after
+spread-trading-websocket-trade-api-ws-place-order | WS / Place order | /ws/v5/business (required login)
+spread-trading-websocket-trade-api-ws-amend-order | WS / Amend order | /ws/v5/business (required login)
+spread-trading-websocket-trade-api-ws-cancel-order | WS / Cancel order | /ws/v5/business (required login)
+spread-trading-websocket-trade-api-ws-cancel-all-orders | WS / Cancel all orders | /ws/v5/business (required login)
+spread-trading-websocket-private-channel-order-channel | Order channel | /ws/v5/business (required login)
+spread-trading-websocket-private-channel-trades-channel | Trades channel | /ws/v5/business (required login)
+spread-trading-websocket-public-channel-order-book-channel | Order book channel | /ws/v5/business
+spread-trading-websocket-public-channel-public-trades-channel | Public Trades channel | /ws/v5/business
+spread-trading-websocket-public-channel-tickers-channel | Tickers channel | /ws/v5/business
+spread-trading-websocket-public-channel-candlesticks-channel | Candlesticks channel | /ws/v5/business
+public-data-rest-api-get-instruments | Get instruments | GET /api/v5/public/instruments
+public-data-rest-api-get-estimated-delivery-exercise-price | Get estimated delivery/exercise price | GET /api/v5/public/estimated-price
+public-data-rest-api-get-delivery-exercise-history | Get delivery/exercise history | GET /api/v5/public/delivery-exercise-history
+public-data-rest-api-get-estimated-future-settlement-price | Get estimated future settlement price | GET /api/v5/public/estimated-settlement-info
+public-data-rest-api-get-futures-settlement-history | Get futures settlement history | GET /api/v5/public/settlement-history
+public-data-rest-api-get-funding-rate | Get funding rate | GET /api/v5/public/funding-rate
+public-data-rest-api-get-funding-rate-history | Get funding rate history | GET /api/v5/public/funding-rate-history
+public-data-rest-api-get-open-interest | Get open interest | GET /api/v5/public/open-interest
+public-data-rest-api-get-limit-price | Get limit price | GET /api/v5/public/price-limit
+public-data-rest-api-get-option-market-data | Get option market data | GET /api/v5/public/opt-summary
+public-data-rest-api-get-discount-rate-and-interest-free-quota | Get discount rate and interest-free quota | GET /api/v5/public/discount-rate-interest-free-quota
+public-data-rest-api-get-system-time | Get system time | GET /api/v5/public/time
+public-data-rest-api-get-mark-price | Get mark price | GET /api/v5/public/mark-price
+public-data-rest-api-get-position-tiers | Get position tiers | GET /api/v5/public/position-tiers
+public-data-rest-api-get-interest-rate-and-loan-quota | Get interest rate and loan quota | GET /api/v5/public/interest-rate-loan-quota
+public-data-rest-api-get-underlying | Get underlying | GET /api/v5/public/underlying
+public-data-rest-api-get-security-fund | Get security fund | GET /api/v5/public/insurance-fund
+public-data-rest-api-unit-convert | Unit convert | GET /api/v5/public/convert-contract-coin
+public-data-rest-api-get-option-tick-bands | Get option tick bands | GET /api/v5/public/instrument-tick-bands
+public-data-rest-api-get-premium-history | Get premium history | GET /api/v5/public/premium-history
+public-data-rest-api-get-index-tickers | Get index tickers | GET /api/v5/market/index-tickers
+public-data-rest-api-get-index-candlesticks | Get index candlesticks | GET /api/v5/market/index-candles
+public-data-rest-api-get-index-candlesticks-history | Get index candlesticks history | GET /api/v5/market/history-index-candles
+public-data-rest-api-get-mark-price-candlesticks | Get mark price candlesticks | GET /api/v5/market/mark-price-candles
+public-data-rest-api-get-mark-price-candlesticks-history | Get mark price candlesticks history | GET /api/v5/market/history-mark-price-candles
+public-data-rest-api-get-exchange-rate | Get exchange rate | GET /api/v5/market/exchange-rate
+public-data-rest-api-get-index-components | Get index components | GET /api/v5/market/index-components
+public-data-rest-api-get-economic-calendar-data | Get economic calendar data | GET /api/v5/public/economic-calendar
+public-data-rest-api-get-historical-market-data | Get historical market data | GET /api/v5/public/market-data-history
+public-data-websocket-instruments-channel | Instruments channel | /ws/v5/public
+public-data-websocket-open-interest-channel | Open interest channel | /ws/v5/public
+public-data-websocket-funding-rate-channel | Funding rate channel | /ws/v5/public
+public-data-websocket-price-limit-channel | Price limit channel | /ws/v5/public
+public-data-websocket-option-summary-channel | Option summary channel | /ws/v5/public
+public-data-websocket-estimated-delivery-exercise-settlement-price-channel | Estimated delivery/exercise/settlement price channel | /ws/v5/public
+public-data-websocket-mark-price-channel | Mark price channel | /ws/v5/public
+public-data-websocket-index-tickers-channel | Index tickers channel | /ws/v5/public
+public-data-websocket-mark-price-candlesticks-channel | Mark price candlesticks channel | /ws/v5/business
+public-data-websocket-index-candlesticks-channel | Index candlesticks channel | /ws/v5/business
+public-data-websocket-liquidation-orders-channel | Liquidation orders channel | /ws/v5/public
+public-data-websocket-adl-warning-channel | ADL warning channel | /ws/v5/public
+public-data-websocket-economic-calendar-channel | Economic calendar channel | /ws/v5/business (required login)
+trading-statistics-rest-api-get-support-coin | Get support coin | GET /api/v5/rubik/stat/trading-data/support-coin
+trading-statistics-rest-api-get-contract-open-interest-history | Get contract open interest history | GET /api/v5/rubik/stat/contracts/open-interest-history
+trading-statistics-rest-api-get-taker-volume | Get taker volume | GET /api/v5/rubik/stat/taker-volume
+trading-statistics-rest-api-get-contract-taker-volume | Get contract taker volume | GET /api/v5/rubik/stat/taker-volume-contract
+trading-statistics-rest-api-get-margin-long-short-ratio | Get margin long/short ratio | GET /api/v5/rubik/stat/margin/loan-ratio
+trading-statistics-rest-api-get-top-traders-contract-long-short-ratio | Get top traders contract long/short ratio | GET /api/v5/rubik/stat/contracts/long-short-account-ratio-contract-top-trader
+trading-statistics-rest-api-get-top-traders-contract-long-short-ratio-by-position | Get top traders contract long/short ratio (by position) | GET /api/v5/rubik/stat/contracts/long-short-position-ratio-contract-top-trader
+trading-statistics-rest-api-get-contract-long-short-ratio | Get contract long/short ratio | GET /api/v5/rubik/stat/contracts/long-short-account-ratio-contract
+trading-statistics-rest-api-get-long-short-ratio | Get long/short ratio | GET /api/v5/rubik/stat/contracts/long-short-account-ratio
+trading-statistics-rest-api-get-contracts-open-interest-and-volume | Get contracts open interest and volume | GET /api/v5/rubik/stat/contracts/open-interest-volume
+trading-statistics-rest-api-get-options-open-interest-and-volume | Get options open interest and volume | GET /api/v5/rubik/stat/option/open-interest-volume
+trading-statistics-rest-api-get-put-call-ratio | Get put/call ratio | GET /api/v5/rubik/stat/option/open-interest-volume-ratio
+trading-statistics-rest-api-get-open-interest-and-volume-expiry | Get open interest and volume (expiry) | GET /api/v5/rubik/stat/option/open-interest-volume-expiry
+trading-statistics-rest-api-get-open-interest-and-volume-strike | Get open interest and volume (strike) | GET /api/v5/rubik/stat/option/open-interest-volume-strike
+trading-statistics-rest-api-get-taker-flow | Get taker flow | GET /api/v5/rubik/stat/option/taker-block-volume
+funding-account-rest-api-get-currencies | Get currencies | GET /api/v5/asset/currencies
+funding-account-rest-api-get-balance | Get balance | GET /api/v5/asset/balances
+funding-account-rest-api-get-non-tradable-assets | Get non-tradable assets | GET /api/v5/asset/non-tradable-assets
+funding-account-rest-api-get-account-asset-valuation | Get account asset valuation | GET /api/v5/asset/asset-valuation
+funding-account-rest-api-funds-transfer | Funds transfer | POST /api/v5/asset/transfer
+funding-account-rest-api-get-funds-transfer-state | Get funds transfer state | GET /api/v5/asset/transfer-state
+funding-account-rest-api-asset-bills-details | Asset bills details | GET /api/v5/asset/bills
+funding-account-rest-api-asset-bills-history | Asset bills history | GET /api/v5/asset/bills-history
+funding-account-rest-api-get-deposit-address | Get deposit address | GET /api/v5/asset/deposit-address
+funding-account-rest-api-get-deposit-history | Get deposit history | GET /api/v5/asset/deposit-history
+funding-account-rest-api-withdrawal | Withdrawal | POST /api/v5/asset/withdrawal
+funding-account-rest-api-cancel-withdrawal | Cancel withdrawal | POST /api/v5/asset/cancel-withdrawal
+funding-account-rest-api-get-withdrawal-history | Get withdrawal history | GET /api/v5/asset/withdrawal-history
+funding-account-rest-api-get-deposit-withdraw-status | Get deposit withdraw status | GET /api/v5/asset/deposit-withdraw-status
+funding-account-rest-api-get-exchange-list-public | Get exchange list (public) | GET /api/v5/asset/exchange-list
+funding-account-rest-api-apply-for-monthly-statement-last-year | Apply for monthly statement (last year) | POST /api/v5/asset/monthly-statement
+funding-account-rest-api-get-monthly-statement-last-year | Get monthly statement (last year) | GET /api/v5/asset/monthly-statement
+funding-account-rest-api-get-convert-currencies | Get convert currencies | GET /api/v5/asset/convert/currencies
+funding-account-rest-api-get-convert-currency-pair | Get convert currency pair | GET /api/v5/asset/convert/currency-pair
+funding-account-rest-api-estimate-quote | Estimate quote | POST /api/v5/asset/convert/estimate-quote
+funding-account-rest-api-convert-trade | Convert trade | POST /api/v5/asset/convert/trade
+funding-account-rest-api-get-convert-history | Get convert history | GET /api/v5/asset/convert/history
+funding-account-rest-api-get-deposit-payment-methods | Get deposit payment methods | GET /api/v5/fiat/deposit-payment-methods
+funding-account-rest-api-get-withdrawal-payment-methods | Get withdrawal payment methods | GET /api/v5/fiat/withdrawal-payment-methods
+funding-account-rest-api-create-withdrawal-order | Create withdrawal order | POST /api/v5/fiat/create-withdrawal
+funding-account-rest-api-cancel-withdrawal-order | Cancel withdrawal order | POST /api/v5/fiat/cancel-withdrawal
+funding-account-rest-api-get-withdrawal-order-history | Get withdrawal order history | GET /api/v5/fiat/withdrawal-order-history
+funding-account-rest-api-get-withdrawal-order-detail | Get withdrawal order detail | GET /api/v5/fiat/withdrawal
+funding-account-rest-api-get-deposit-order-history | Get deposit order history | GET /api/v5/fiat/deposit-order-history
+funding-account-rest-api-get-deposit-order-detail | Get deposit order detail | GET /api/v5/fiat/deposit
+funding-account-rest-api-get-buy-sell-currencies | Get buy/sell currencies | GET /api/v5/fiat/buy-sell/currencies
+funding-account-rest-api-get-buy-sell-currency-pair | Get buy/sell currency pair | GET /api/v5/fiat/buy-sell/currency-pair
+funding-account-rest-api-get-buy-sell-quote | Get buy/sell quote | POST /api/v5/fiat/buy-sell/quote
+funding-account-rest-api-buy-sell-trade | Buy/sell trade | POST /api/v5/fiat/buy-sell/trade
+funding-account-rest-api-get-buy-sell-trade-history | Get buy/sell trade history | GET /api/v5/fiat/buy-sell/history
+funding-account-websocket-deposit-info-channel | Deposit info channel | /ws/v5/business (required login)
+funding-account-websocket-withdrawal-info-channel | Withdrawal info channel | /ws/v5/business (required login)
+sub-account-rest-api-get-sub-account-list | Get sub-account list
+sub-account-rest-api-create-sub-account | Create sub-account
+sub-account-rest-api-create-an-api-key-for-a-sub-account | Create an API Key for a sub-account
+sub-account-rest-api-query-the-api-key-of-a-sub-account | Query the API Key of a sub-account
+sub-account-rest-api-reset-the-api-key-of-a-sub-account | Reset the API Key of a sub-account
+sub-account-rest-api-delete-the-api-key-of-sub-accounts | Delete the API Key of sub-accounts
+sub-account-rest-api-get-sub-account-trading-balance | Get sub-account trading balance
+sub-account-rest-api-get-sub-account-funding-balance | Get sub-account funding balance
+sub-account-rest-api-get-sub-account-maximum-withdrawals | Get sub-account maximum withdrawals
+sub-account-rest-api-get-history-of-sub-account-transfer | Get history of sub-account transfer
+sub-account-rest-api-get-history-of-managed-sub-account-transfer | Get history of managed sub-account transfer
+sub-account-rest-api-master-accounts-manage-the-transfers-between-sub-accounts | Master accounts manage the transfers between sub-accounts
+sub-account-rest-api-set-permission-of-transfer-out | Set permission of transfer out | POST /api/v5/users/subaccount/set-transfer-out
+sub-account-rest-api-get-custody-trading-sub-account-list | Get custody trading sub-account list
+financial-product-on-chain-earn-get-offers | GET / Offers | GET /api/v5/finance/staking-defi/offers
+financial-product-on-chain-earn-post-purchase | POST / Purchase | POST /api/v5/finance/staking-defi/purchase
+financial-product-on-chain-earn-post-redeem | POST / Redeem | POST /api/v5/finance/staking-defi/redeem
+financial-product-on-chain-earn-post-cancel-purchases-redemptions | POST / Cancel purchases/redemptions | POST /api/v5/finance/staking-defi/cancel
+financial-product-on-chain-earn-get-active-orders | GET / Active orders | GET /api/v5/finance/staking-defi/orders-active
+financial-product-on-chain-earn-get-order-history | GET / Order history | GET /api/v5/finance/staking-defi/orders-history
+financial-product-eth-staking-get-product-info | GET / Product info | GET /api/v5/finance/staking-defi/eth/product-info
+financial-product-eth-staking-post-purchase | POST / Purchase | POST /api/v5/finance/staking-defi/eth/purchase
+financial-product-eth-staking-post-redeem | POST / Redeem | POST /api/v5/finance/staking-defi/eth/redeem
+financial-product-eth-staking-post-cancel-redeem | POST / Cancel redeem | POST /api/v5/finance/staking-defi/eth/cancel-redeem
+financial-product-eth-staking-get-balance | GET / Balance | GET /api/v5/finance/staking-defi/eth/balance
+financial-product-eth-staking-get-purchase-amp-redeem-history | GET / Purchase&Redeem history | GET /api/v5/finance/staking-defi/eth/purchase-redeem-history
+financial-product-eth-staking-get-apy-history-public | GET / APY history (Public) | GET /api/v5/finance/staking-defi/eth/apy-history
+financial-product-sol-staking-get-product-info | GET / Product info | GET /api/v5/finance/staking-defi/sol/product-info
+financial-product-sol-staking-post-purchase | POST / Purchase | POST /api/v5/finance/staking-defi/sol/purchase
+financial-product-sol-staking-post-redeem | POST / Redeem | POST /api/v5/finance/staking-defi/sol/redeem
+financial-product-sol-staking-get-balance | GET / Balance | GET /api/v5/finance/staking-defi/sol/balance
+financial-product-sol-staking-get-purchase-amp-redeem-history | GET / Purchase&Redeem history | GET /api/v5/finance/staking-defi/sol/purchase-redeem-history
+financial-product-sol-staking-get-apy-history-public | GET / APY history (Public) | GET /api/v5/finance/staking-defi/sol/apy-history
+financial-product-simple-earn-flexible-get-saving-balance | GET / Saving balance | GET /api/v5/finance/savings/balance
+financial-product-simple-earn-flexible-post-savings-purchase-redemption | POST / Savings purchase/redemption | POST /api/v5/finance/savings/purchase-redempt
+financial-product-simple-earn-flexible-post-set-lending-rate | POST / Set lending rate | POST /api/v5/finance/savings/set-lending-rate
+financial-product-simple-earn-flexible-get-lending-history | GET / Lending history | GET /api/v5/finance/savings/lending-history
+financial-product-simple-earn-flexible-get-public-borrow-info-public | GET / Public borrow info (public) | GET /api/v5/finance/savings/lending-rate-summary
+financial-product-simple-earn-flexible-get-public-borrow-history-public | GET / Public borrow history (public) | GET /api/v5/finance/savings/lending-rate-history
+financial-product-flexible-loan-get-borrowable-currencies | GET / Borrowable currencies | GET /api/v5/finance/flexible-loan/borrow-currencies
+financial-product-flexible-loan-get-collateral-assets | GET / Collateral assets | GET /api/v5/finance/flexible-loan/collateral-assets
+financial-product-flexible-loan-post-maximum-loan-amount | POST / Maximum loan amount | POST /api/v5/finance/flexible-loan/max-loan
+financial-product-flexible-loan-get-maximum-collateral-redeem-amount | GET / Maximum collateral redeem amount | GET /api/v5/finance/flexible-loan/max-collateral-redeem-amount
+financial-product-flexible-loan-post-adjust-collateral | POST / Adjust collateral | POST /api/v5/finance/flexible-loan/adjust-collateral
+financial-product-flexible-loan-get-loan-info | GET / Loan info | GET /api/v5/finance/flexible-loan/loan-info
+financial-product-flexible-loan-get-loan-history | GET / Loan history | GET /api/v5/finance/flexible-loan/loan-history
+financial-product-flexible-loan-get-accrued-interest | GET / Accrued interest | GET /api/v5/finance/flexible-loan/interest-accrued
+affiliate-rest-api-get-the-invitee-39-s-detail | Get the invitee's detail
+error-code-rest-api-public | Public
+error-code-rest-api-finance | Finance
+error-code-rest-api-convert | Convert
+error-code-rest-api-futures | Futures
+error-code-rest-api-swap | Swap
+error-code-rest-api-option | Option
+error-code-rest-api-funding | Funding
+error-code-rest-api-account | Account
+error-code-rest-api-block-trading-and-spread-orderbook | Block Trading and Spread Orderbook
+error-code-rest-api-copy-trading | Copy trading
+error-code-rest-api-trading-bot | Trading bot
+error-code-websocket-public | Public
