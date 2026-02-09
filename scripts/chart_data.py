@@ -182,6 +182,7 @@ def main():
     dl.add_argument("--end")
     dl.add_argument("--threads", type=int, default=8)
     dl.add_argument("--format", choices=["feather", "csv"], default="feather")
+    dl.add_argument("--output", help="Output path")
     dl.add_argument("--analyze", action="store_true")
     dl.add_argument("--clear-cache", action="store_true")
 
@@ -254,9 +255,13 @@ def main():
         print(f"\n\n✅ Download Complete in {time.strftime('%H:%M:%S', time.gmtime(duration))}. Merging {len(all_rows):,} rows...")
         df = build_dataframe(all_rows)
         
-        s_date = datetime.fromtimestamp(start_ts/1000, tz=timezone.utc).strftime('%Y%m%d')
-        e_date = datetime.fromtimestamp(end_ts/1000, tz=timezone.utc).strftime('%Y%m%d')
-        output = f"data/{args.symbol.replace('-', '_')}_{args.bar}_{s_date}_{e_date}.{args.format}"
+        if args.output:
+            output = args.output
+        else:
+            s_date = datetime.fromtimestamp(start_ts/1000, tz=timezone.utc).strftime('%Y%m%d')
+            e_date = datetime.fromtimestamp(end_ts/1000, tz=timezone.utc).strftime('%Y%m%d')
+            output = f"data/{args.symbol.replace('-', '_')}_{args.bar}_{s_date}_{e_date}.{args.format}"
+        
         if args.format == "feather": df.to_feather(output)
         else: df.to_csv(output, index=False)
         print(f"💾 Saved to {output}")
