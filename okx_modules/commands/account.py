@@ -22,6 +22,11 @@ def register(subparsers):
     p.add_argument('--instId', help='Specific instrument ID')
     p.add_argument('--instFamily', help='Instrument family filter')
 
+    p = sub.add_parser('trade-fee', help='Get fee rates')
+    p.add_argument('--instType', required=True, choices=['SPOT', 'SWAP', 'FUTURES', 'OPTION'])
+    p.add_argument('--instId', help='Instrument ID')
+    p.add_argument('--instFamily', help='Instrument family filter')
+
 
 def handle(args, config):
     client = OKXRestClient(config)
@@ -39,5 +44,10 @@ def handle(args, config):
 
     elif cmd == 'instruments':
         return client.get("/api/v5/public/instruments",
+                          instType=args.instType, instId=args.instId,
+                          instFamily=getattr(args, 'instFamily', None), raw=args.raw)
+
+    elif cmd == 'trade-fee':
+        return client.get("/api/v5/account/trade-fee",
                           instType=args.instType, instId=args.instId,
                           instFamily=getattr(args, 'instFamily', None), raw=args.raw)

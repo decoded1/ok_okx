@@ -1,4 +1,4 @@
-from . import account, grid, signal, recurring, algo, market, ws
+from . import account, grid, signal, recurring, algo, market, ws, trade, asset, scout
 
 COMMAND_REGISTRY = {
     'account': account,
@@ -8,4 +8,7 @@ COMMAND_REGISTRY = {
     'algo': algo,
     'market': market,
     'ws': ws,
+    'trade': trade,
+    'asset': asset,
+    'scout': scout,
 }

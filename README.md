@@ -263,6 +263,34 @@ Stop-loss, take-profit, trigger orders, iceberg, TWAP.
 
 Order types: `conditional`, `oco`, `trigger`, `move_order_stop`, `iceberg`, `twap`
 
+### trade — Standard Trading (3 subcommands)
+
+Market and Limit orders.
+
+```bash
+# Market buy BTC with 1000 USDT
+./okx --pretty trade place --instId BTC-USDT --tdMode cash \
+  --side buy --ordType market --sz 1000 --tgtCcy quote_ccy
+
+# Limit sell BTC at 75000
+./okx --pretty trade place --instId BTC-USDT --tdMode cash \
+  --side sell --ordType limit --sz 0.01 --px 75000
+
+# List pending orders
+./okx --pretty trade list --instType SPOT
+
+# Order history
+./okx --pretty trade history --instType SPOT --limit 5
+```
+
+### asset — Funding Operations (1 subcommand)
+
+```bash
+# Simulated withdrawal (Note: Blocked in demo mode by OKX API)
+./okx --pretty asset withdrawal --ccy USDT --amt 1000 \
+  --dest 4 --toAddr 0x123... --chain USDT-ERC20
+```
+
 ### ws — WebSocket Subscribe & Listen
 
 Real-time streaming from OKX WebSocket channels.
@@ -382,6 +410,8 @@ ok_okx/
 │       ├── signal.py            # 17 subcommands
 │       ├── recurring.py         # 7 subcommands
 │       ├── algo.py              # 6 subcommands
+│       ├── trade.py             # 3 subcommands
+│       ├── asset.py             # 1 subcommand
 │       └── ws.py                # 1 subcommand
 └── okx_api_docs/                # Extracted OKX V5 API documentation
     ├── okx_v5_api.json          # Full API spec (443 endpoints, hierarchical)
@@ -488,4 +518,8 @@ cat okx_api_docs/navigating_okx_docs.md
 | algo | details | GET | /api/v5/trade/order-algo |
 | algo | list | GET | /api/v5/trade/orders-algo-pending |
 | algo | history | GET | /api/v5/trade/orders-algo-history |
+| trade | place | POST | /api/v5/trade/order |
+| trade | list | GET | /api/v5/trade/orders-pending |
+| trade | history | GET | /api/v5/trade/orders-history |
+| asset | withdrawal | POST | /api/v5/asset/withdrawal |
 | ws | subscribe | WS | /ws/v5/{private,business,public} |
